@@ -136,6 +136,6 @@ contracts/enterprise/enterprise-cli/
 ## Nomenclature
 
 - **companyAnchor**: `keccak256("cofferdam-company-v1" || canonicalDomain)` — global, immutable,
-  domain-derived on-chain identity. Distinct from `companyRef` used in OffshoreSync's local data model.
+  domain-derived on-chain identity. Distinct from `companyRef` used in Cofferdam's local data model.
 - **DNS proof**: `TXT _cofferdam-verify.<domain> = cofferdam-site-verification=<hash>`
 - **Circle DAA**: One USDC contract per enterprise client (simulated here with mock ERC20)
