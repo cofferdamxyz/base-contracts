@@ -2,10 +2,11 @@
 
 > Contract: [`CofferdamSpotEscrow.sol`](./CofferdamSpotEscrow.sol) · Factory: [`EscrowFactory.sol`](./EscrowFactory.sol)
 
-Spot escrow is Cofferdam's settlement layer for **temporary / gig work** — vacancy
-fills, contractors, one-off offshore assignments. The worker is **not** an employee:
-they have no payroll, no HR protections, and often travel a long way (a boat or
-helicopter to an offshore site) for a single job.
+Spot escrow is Cofferdam's settlement layer for **temporary / gig work** in any
+sector — vacancy fills, contractors, one-off assignments. The worker is **not** an
+employee: they have no payroll, no HR protections, and often travel a long way for
+a single job (a drive across the state, a flight to a remote site, a boat or
+helicopter offshore).
 
 This document explains the rules, the real-life scenarios they map to, how
 Cofferdam settles each one, and **why a trust + witness model protects both the
@@ -47,7 +48,7 @@ replaces that with **verifiable on-chain state plus an attested witness**:
 ### The honest tension we designed around
 
 The witness is **appointed by the company** (HR/recruiter). That is realistic —
-the supervisor on an offshore rig works for the operator, not the gig worker.
+the supervisor on site works for the operator, not the gig worker.
 Left unchecked, this would let a company **starve a worker by inaction**: simply
 never check them out and reclaim the funds.
 
