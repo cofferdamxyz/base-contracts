@@ -17,6 +17,13 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 ///   - Worker:              receives USDC on witness check-out
 ///   - Arbiter   (neutral): resolves disputes (mediator / platform multisig)
 ///
+/// Roles may overlap where a vertical requires it. B2B keeps Finance, HR and
+/// the on-site supervisor separate. In the consumer shape one hirer is funder,
+/// recruiter and witness at once — there is no third party to appoint — which
+/// sets `selfWitnessed` and is the only case where the funder may (re)take the
+/// witness seat via setWitness. The arbiter is always disjoint from all of
+/// them; only a neutral party can resolve a dispute.
+///
 /// Flow: fund → awardWorker → setWitness (if needed) → checkIn(worker) → checkOut()
 ///       Funds are locked first; the worker is awarded immediately after (in
 ///       real life these happen almost simultaneously). Checkout auto-releases
@@ -40,9 +47,11 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 ///   - claimAfterDisputeTimeout() Arbiter never resolved within disputeWindow →
 ///                               worker can claim (arbiter-silence risk on system).
 ///
-/// The recruiter can replace the witness at any time before checkout
-/// (e.g. supervisor rotation, supervisor unavailable). This is tracked
-/// in witnessHistory for audit.
+/// The recruiter can replace the witness mid-job (e.g. supervisor rotation, a
+/// supervisor who leaves while the worker is still on site). Authority moves
+/// immediately: the incoming witness can check out a worker the outgoing one
+/// checked in, and no deadline is disturbed by the swap. Every assignment is
+/// tracked in witnessHistory for audit.
 contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
     // ── Policy ──────────────────────────────────────────────────────────
     struct SpotEscrowPolicy {
@@ -70,6 +79,13 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
 
     // ── Storage ─────────────────────────────────────────────────────────
     IERC20 public immutable USDC;
+    /// @notice True when the escrow was created with funder == witness, i.e. the
+    ///         party paying is also the party attesting. This is the consumer
+    ///         shape (a hirer engaging one worker directly, with no separate
+    ///         on-site supervisor to appoint). Derived at construction, never
+    ///         settable afterwards, so it records the shape the escrow was
+    ///         agreed in rather than granting any new authority later.
+    bool public immutable selfWitnessed;
     SpotEscrowPolicy public policy;
     EscrowState public state;
     uint256 public fundedAmount;
@@ -126,6 +142,16 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
         require(_policy.witness != address(0), "Witness required");
         require(_policy.recruiter != address(0), "Recruiter required");
         require(_policy.arbiter != address(0), "Arbiter required");
+        // The arbiter holds unilateral 0-100% power over the funds via
+        // resolveDispute, so it must not be an interested party. Without these
+        // an escrow can be created where the "neutral" resolver is the company
+        // that funded it, free to award itself the full amount. Note the
+        // arbiter may be a contract — this is what lets policy.arbiter point at
+        // a future protocol arbitration pool rather than a single operator.
+        require(_policy.arbiter != _policy.funder, "Arbiter cannot be funder");
+        require(_policy.arbiter != _policy.recruiter, "Arbiter cannot be recruiter");
+        require(_policy.arbiter != _policy.witness, "Arbiter cannot be witness");
+        selfWitnessed = _policy.funder == _policy.witness;
         require(
             _policy.killFeeBps >= MIN_KILL_FEE_BPS && _policy.killFeeBps <= MAX_KILL_FEE_BPS,
             "killFeeBps out of range [500,2500]"
@@ -177,12 +203,38 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
     }
 
     /// @notice Recruiter assigns or replaces the witness.
-    ///         Can be called in Funded or Active state (supervisor rotation).
+    ///         Allowed in Created, Funded, or Active state so a supervisor can
+    ///         be rotated mid-job. Blocked once the escrow is settled (a late
+    ///         witnessHistory entry would falsify the audit trail) and while a
+    ///         dispute is open (raiseDispute treats the witness as a party, so
+    ///         swapping mid-dispute would silently change who has standing).
     function setWitness(address _newWitness) external onlyRecruiter {
+        require(
+            state == EscrowState.Created ||
+            state == EscrowState.Funded ||
+            state == EscrowState.Active,
+            "Wrong state"
+        );
         require(_newWitness != address(0), "Witness cannot be zero");
         require(_newWitness != policy.witness, "Witness unchanged");
-        require(_newWitness != policy.funder, "Witness cannot be funder");
-        require(_newWitness != worker, "Witness cannot be worker");
+        // In a B2B escrow the funder may never take over attestation mid-job:
+        // Finance holding the money must not also certify the work. A consumer
+        // escrow is the opposite case — it was created with the hirer as its
+        // own witness, so blocking the funder here would let them hand duty to
+        // a stand-in and then be permanently locked out of their own job.
+        require(
+            selfWitnessed || _newWitness != policy.funder,
+            "Witness cannot be funder"
+        );
+        require(_newWitness != policy.arbiter, "Witness cannot be arbiter");
+        // `worker` is only populated at check-in; before that the selected
+        // worker sits in `awardedWorker`. Both must be excluded — guarding only
+        // `worker` lets the awarded worker be installed as their own witness,
+        // then self-attest check-in and check-out to drain the escrow.
+        require(
+            _newWitness != awardedWorker && _newWitness != worker,
+            "Witness cannot be worker"
+        );
 
         address old = policy.witness;
         policy.witness = _newWitness;
