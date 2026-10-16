@@ -1,7 +1,7 @@
 import { ethers } from 'ethers';
 import { select, input, confirm } from '@inquirer/prompts';
 import { loadState, updateState } from '../lib/config';
-import { PrefundedWallet, createSigner } from '../lib/wallets';
+import { PrefundedWallet, createSigner, findWalletByAddress } from '../lib/wallets';
 import { getContract } from '../lib/artifacts';
 import { buildMerkleTree, generateMerkleProof, printTree } from '../lib/merkle';
 import { parseCsv, generateSampleCsv, MANAGEMENT_LEVELS, ManagementLevel } from '../lib/csv';
@@ -337,7 +337,16 @@ async function publishRoot(rpcUrl: string, wallet: PrefundedWallet): Promise<voi
   const ok = await confirm({ message: 'Publish org root to CorporateRegistry?' });
   if (!ok) return;
 
-  const signer = createSigner(wallet, rpcUrl);
+  // Only the company's own wallet may publish its root (decision 0026).
+  const companyWallet = findWalletByAddress(company.companyWallet);
+  if (!companyWallet) {
+    printError(`Company wallet ${company.companyWallet} not found in available wallets. Cannot publish.`);
+    return;
+  }
+  if (companyWallet.address !== wallet.address) {
+    console.log(`  Switching to company wallet: ${companyWallet.label}`);
+  }
+  const signer = createSigner(companyWallet, rpcUrl);
   const registry = getContract(signer, 'enterprise/company/CofferdamCorporateRegistry', state.corporateRegistry);
 
   const tx = await registry.updateOrgRoot(company.companyAnchor, company.orgTree.merkleRoot);

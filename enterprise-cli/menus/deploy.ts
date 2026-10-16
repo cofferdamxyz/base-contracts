@@ -59,13 +59,14 @@ export async function deployMenu(rpcUrl: string, wallet: PrefundedWallet): Promi
 
   // ── 2. Deploy CompanyRegistry ────────────────────────────────────────
   printHeader('Step 2: Deploy CofferdamCompanyRegistry');
-  const companyReg = await deployContract(signer, 'enterprise/company/CofferdamCompanyRegistry');
+  // The deployer is the registrar (owner) on Anvil; the Cofferdam Safe is on mainnet.
+  const companyReg = await deployContract(signer, 'enterprise/company/CofferdamCompanyRegistry', signer.address);
   const companyRegAddr = await companyReg.getAddress();
   printKV('CofferdamCompanyRegistry', companyRegAddr);
 
   // ── 3. Deploy CorporateRegistry ──────────────────────────────────────
   printHeader('Step 3: Deploy CofferdamCorporateRegistry');
-  const corporateReg = await deployContract(signer, 'enterprise/company/CofferdamCorporateRegistry');
+  const corporateReg = await deployContract(signer, 'enterprise/company/CofferdamCorporateRegistry', companyRegAddr, signer.address);
   const corporateRegAddr = await corporateReg.getAddress();
   printKV('CofferdamCorporateRegistry', corporateRegAddr);
 

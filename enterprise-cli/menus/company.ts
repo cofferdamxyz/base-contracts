@@ -58,10 +58,11 @@ async function registerCompany(rpcUrl: string, wallet: PrefundedWallet): Promise
   console.log('  _cofferdam-verify.' + canonicalDomain + ' = cofferdam-site-verification=<hash>');
   console.log('  Cofferdam backend verifies DNS, submits proof on-chain.');
 
-  // Pick company treasury wallet (this is the companyAnchor on Base Ledger)
+  // The company's own wallet (its Safe in production): it signs every later
+  // change to the company's on-chain state (decision 0026).
   const wallets = getWallets();
   const walletChoice = await select({
-    message: 'Select company treasury wallet (companyAnchor on Base Ledger):',
+    message: "Select the company's wallet (its Safe; signs org-root and witness changes):",
     choices: wallets.slice(0, 5).map((w, i) => ({
       name: `${w.label} — ${fmtAddr(w.address)}`,
       value: i,
@@ -75,7 +76,8 @@ async function registerCompany(rpcUrl: string, wallet: PrefundedWallet): Promise
   const signer = createSigner(wallet, rpcUrl);
   const registry = getContract(signer, 'enterprise/company/CofferdamCompanyRegistry', state.companyRegistry);
 
-  const tx = await registry.registerCompany(domainHash, companyAnchor, dnsProofHash);
+  // The registrar (the registry owner: the deployer on Anvil) records the company and its wallet.
+  const tx = await registry.registerCompany(domainHash, companyAnchor, wallets[walletChoice].address, dnsProofHash);
   const receipt = await tx.wait();
 
   if (receipt!.status !== 1) {
@@ -86,13 +88,9 @@ async function registerCompany(rpcUrl: string, wallet: PrefundedWallet): Promise
   printKV('Status', '✓ Success');
   printKV('Tx', tx.hash);
 
-  // Read back the registration
+  // Read back the registration; the wallet is what the registrar recorded.
   const registration = await registry.companies(domainHash);
-  const onChainWallet = registration.companyWallet;
-  // address(0) from contract is truthy as a string — check explicitly
-  const companyWallet = (onChainWallet && onChainWallet !== ethers.ZeroAddress)
-    ? onChainWallet
-    : wallets[walletChoice].address;
+  const companyWallet: string = registration.companyWallet;
 
   updateState(s => {
     s.companies[canonicalDomain] = {
