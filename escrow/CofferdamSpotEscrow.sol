@@ -281,8 +281,11 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
     ///         window lapses use reclaimNoShow() instead.
     function refund() external onlyFunder onlyState(EscrowState.Funded) nonReentrant {
         require(block.timestamp <= _checkInDeadline(), "Check-in window closed; use reclaimNoShow");
-        uint256 killFee = (fundedAmount * policy.killFeeBps) / MAX_BPS;
-        if (killFee > 0 && awardedWorker != address(0)) {
+        // The kill fee compensates an awarded worker who turned down other
+        // offers. With nobody awarded nothing is owed, and a fee nobody could
+        // receive would otherwise stay in the contract for good.
+        uint256 killFee = awardedWorker != address(0) ? (fundedAmount * policy.killFeeBps) / MAX_BPS : 0;
+        if (killFee > 0) {
             USDC.transfer(awardedWorker, killFee);
             emit KillFeePaid(awardedWorker, killFee, policy.funder);
         }
@@ -321,9 +324,13 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
     }
 
     /// @notice Either party (funder, awarded worker, or witness) escalates to
-    ///         the neutral arbiter. Allowed once funded and before release.
+    ///         the neutral arbiter. Allowed once a worker is awarded and before
+    ///         release: before an award there is no worker party, the funder
+    ///         has refund() and reclaimNoShow(), and a dispute could only
+    ///         freeze the funds (the timeout path would have nobody to pay).
     function raiseDispute(bytes32 _reason) external {
         require(state == EscrowState.Funded || state == EscrowState.Active, "Wrong state");
+        require(awardedWorker != address(0), "No worker awarded");
         require(
             msg.sender == policy.funder ||
             msg.sender == awardedWorker ||
@@ -344,7 +351,8 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
     function resolveDispute(uint256 _workerAmount) external onlyArbiter onlyState(EscrowState.Disputed) nonReentrant {
         require(_workerAmount <= fundedAmount, "Exceeds funded");
         address payTo = worker != address(0) ? worker : awardedWorker;
-        if (_workerAmount > 0 && payTo != address(0)) {
+        require(payTo != address(0), "No worker");
+        if (_workerAmount > 0) {
             USDC.transfer(payTo, _workerAmount);
         }
         uint256 funderAmount = fundedAmount - _workerAmount;

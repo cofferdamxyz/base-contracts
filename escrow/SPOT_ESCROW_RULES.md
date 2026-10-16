@@ -110,6 +110,8 @@ counts from the start time instead of creation.
 
 - **On-chain:** `refund()` (funder only, `Funded`, within the check-in window).
   Pays the awarded worker `killFeeBps` of the amount; remainder returns to the funder.
+  With nobody awarded yet, no kill fee is owed and the full amount returns to the
+  funder (since 2026-10-15; before that the unpaid fee stayed in the contract).
 - **Default:** `killFeeBps = 1000` (**10%**); allowed range **5%–25%** (500–2500 bps, enforced on-chain — see §5).
 - **Scenario:** The company cancels the job the night before. The worker had already
   **turned down other offers** and may have started travelling.
@@ -143,8 +145,10 @@ counts from the start time instead of creation.
 ### Rule E — Dispute → arbiter resolution (disagreement)
 
 - **On-chain:** `raiseDispute(reason)` (funder, awarded worker, worker, or witness;
-  `Funded`/`Active`) → `Disputed`. Then `resolveDispute(workerAmount)` (arbiter only)
-  splits: `workerAmount` → worker, remainder → funder.
+  `Funded` with an awarded worker, or `Active`) → `Disputed`. Then
+  `resolveDispute(workerAmount)` (arbiter only) splits: `workerAmount` → worker,
+  remainder → funder. A dispute needs a worker party: before an award the funder
+  has Rules B and C, and a dispute could only have frozen the funds (since 2026-10-15).
 - **Scenarios:**
   - Worker checked in but the witness disputes completion ("you left early").
   - Worker was sent home mid-shift and wants pay for showing up + partial work.
