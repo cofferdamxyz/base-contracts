@@ -80,10 +80,25 @@ async function createPayroll(rpcUrl: string, wallet: PrefundedWallet): Promise<v
   const disputeWindow = await input({ message: 'Dispute window (seconds):', default: '259200' });
   const managerApproval = await confirm({ message: 'Require manager approval?', default: true });
 
+  // The approving role is a job title in the org tree; the employee's own
+  // manager (Workday managerId) is the default. Holders of that title approve
+  // with the Merkle proof of their own leaf.
+  const manager = company.orgTree.employees.find(e => e.employeeId === employee.managerId);
+  let managerTitle = manager?.title ?? '';
+  if (managerApproval) {
+    managerTitle = await input({
+      message: 'Approving role (job title whose holders may approve):',
+      default: managerTitle || 'Manager',
+    });
+  }
+
   const workerRole = ethers.id(employee.title);
+  const managerRole = managerApproval ? ethers.id(managerTitle) : ethers.ZeroHash;
 
   const policy = {
+    worker: employee.address,
     workerRole,
+    managerRole,
     payPeriodStart: BigInt(payPeriodStart),
     payPeriodEnd: BigInt(payPeriodEnd),
     releaseDelay: BigInt(releaseDelay),
@@ -95,7 +110,9 @@ async function createPayroll(rpcUrl: string, wallet: PrefundedWallet): Promise<v
   printKV('Created by (finance)', `${wallet.label} — ${fmtAddr(wallet.address)}`);
   printKV('Employee', employee.name);
   printKV('Title', employee.title);
+  printKV('Employee account', fmtAddr(employee.address));
   printKV('Worker role hash', fmtAddr(workerRole));
+  printKV('Approving role', managerApproval ? managerTitle : '—');
   printKV('Org root', company.orgTree.merkleRoot);
   printKV('Period', `${payPeriodStart} → ${payPeriodEnd}`);
   printKV('Release delay', `${releaseDelay}s after period end`);
@@ -129,6 +146,8 @@ async function createPayroll(rpcUrl: string, wallet: PrefundedWallet): Promise<v
           companyDomain: domain,
           funder: funderAddr,
           workerRole: employee.title,
+          workerAddress: employee.address,
+          managerRole: managerApproval ? managerTitle : undefined,
           amount: String(employee.salary),
           state: 'Created',
           createdAt: new Date().toISOString(),
@@ -242,14 +261,36 @@ async function managerApprove(rpcUrl: string, wallet: PrefundedWallet): Promise<
   });
   const approverWallet = wallets[approverChoice];
 
+  // The contract checks the approver's own org-tree leaf under the policy's
+  // approving role, so the approver must be an employee with that title.
+  const company = state.companies[record.companyDomain];
+  const approver = company.orgTree?.employees.find(
+    e => e.address.toLowerCase() === approverWallet.address.toLowerCase()
+  );
+  if (!company.orgTree || !approver) {
+    printError('The approver is not in the company org tree.');
+    return;
+  }
+  if (record.managerRole && approver.title !== record.managerRole) {
+    printWarn(`Approver title "${approver.title}" is not the approving role "${record.managerRole}"; the contract will refuse.`);
+  }
+  const tree = buildMerkleTree(company.orgTree.employees);
+  const approverProof = generateMerkleProof(tree, approver.address, approver.title);
+  if (!approverProof) {
+    printError('Could not generate the approver proof.');
+    return;
+  }
+
   printKV('Approver', `${approverWallet.label} — ${fmtAddr(approverWallet.address)}`);
+  printKV('Approver title', approver.title);
+  printKV('Proof length', String(approverProof.proof.length));
 
   const ok = await confirm({ message: 'Approve payroll release?' });
   if (!ok) return;
 
   const signer = createSigner(approverWallet, rpcUrl);
   const escrow = getContract(signer, 'enterprise/escrow/CofferdamPayrollEscrow', escrowAddr);
-  const tx = await escrow.managerApprove();
+  const tx = await escrow.managerApprove(approverProof.proof);
   const receipt = await tx.wait();
   printKV('Status', receipt!.status === 1 ? '✓ Success' : '✗ Failed');
   printKV('Tx', tx.hash);
@@ -267,10 +308,15 @@ async function managerApprove(rpcUrl: string, wallet: PrefundedWallet): Promise<
 
 async function claimPayroll(rpcUrl: string, wallet: PrefundedWallet): Promise<void> {
   const state = loadState();
-  const escrowAddr = await pickEscrow(state, 'payroll', 'Pending');
+  const escrowAddr = await pickEscrow(state, 'payroll');
   if (!escrowAddr) return;
 
   const record = findEscrow(state, escrowAddr)!;
+  const claimable = record.state === 'Pending' || (record.state === 'Funded' && !record.managerApproval);
+  if (!claimable) {
+    printWarn(`Escrow is ${record.state}; claim needs Pending (or Funded when no approval is required).`);
+    return;
+  }
   const company = state.companies[record.companyDomain];
 
   if (!company.orgTree) {
@@ -278,8 +324,12 @@ async function claimPayroll(rpcUrl: string, wallet: PrefundedWallet): Promise<vo
     return;
   }
 
-  // Find the employee in the org tree by title (stored as workerRole in escrow record)
-  const employee = company.orgTree.employees.find(e => e.title === record.workerRole);
+  // The policy names the employee; the proof is their own leaf.
+  const employee = company.orgTree.employees.find(e =>
+    record.workerAddress
+      ? e.address.toLowerCase() === record.workerAddress.toLowerCase()
+      : e.title === record.workerRole
+  );
   if (!employee) {
     printError(`Employee with title "${record.workerRole}" not found in org tree.`);
     return;
@@ -319,7 +369,7 @@ async function claimPayroll(rpcUrl: string, wallet: PrefundedWallet): Promise<vo
 
   const signer = createSigner(wallet, rpcUrl);
   const escrow = getContract(signer, 'enterprise/escrow/CofferdamPayrollEscrow', escrowAddr);
-  const tx = await escrow.claim(employee.address, proofResult.proof);
+  const tx = await escrow.claim(proofResult.proof);
   const receipt = await tx.wait();
   printKV('Status', receipt!.status === 1 ? '✓ Success' : '✗ Failed');
   printKV('Tx', tx.hash);
@@ -337,8 +387,15 @@ async function claimPayroll(rpcUrl: string, wallet: PrefundedWallet): Promise<vo
 
 async function disputePayroll(rpcUrl: string, wallet: PrefundedWallet): Promise<void> {
   const state = loadState();
-  const escrowAddr = await pickEscrow(state, 'payroll', 'Pending');
+  const escrowAddr = await pickEscrow(state, 'payroll');
   if (!escrowAddr) return;
+
+  const record = findEscrow(state, escrowAddr)!;
+  if (record.state !== 'Funded' && record.state !== 'Pending') {
+    printWarn(`Escrow is ${record.state}; only a Funded or Pending period can be disputed.`);
+    return;
+  }
+  printWarn('Only the funder or the employee may dispute; the selected wallet signs.');
 
   const reason = await input({ message: 'Dispute reason (text):' });
   const reasonHash = ethers.id(reason);
@@ -369,10 +426,21 @@ async function refundPayroll(rpcUrl: string, wallet: PrefundedWallet): Promise<v
   const escrowAddr = await pickEscrow(state, 'payroll', 'Disputed');
   if (!escrowAddr) return;
 
+  const record = findEscrow(state, escrowAddr)!;
+  // Only the funder may refund a disputed period.
+  const funderWallet = findWalletByAddress(record.funder);
+  if (!funderWallet) {
+    printError(`Funder ${fmtAddr(record.funder)} not found in available wallets. Cannot refund.`);
+    return;
+  }
+  if (funderWallet.address !== wallet.address) {
+    console.log(`  Switching to funder wallet: ${funderWallet.label}`);
+  }
+
   const ok = await confirm({ message: `Refund ${fmtAddr(escrowAddr)} to funder?` });
   if (!ok) return;
 
-  const signer = createSigner(wallet, rpcUrl);
+  const signer = createSigner(funderWallet, rpcUrl);
   const escrow = getContract(signer, 'enterprise/escrow/CofferdamPayrollEscrow', escrowAddr);
   const tx = await escrow.refund();
   const receipt = await tx.wait();

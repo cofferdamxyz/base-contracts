@@ -93,12 +93,11 @@ Full lifecycle: **Create → Fund → Check-in → Check-out → Release**
 
 Full lifecycle: **Create → Fund → Manager Approve → Claim**
 
-- Worker identity via Merkle proof in company org tree
-- Selects employee from org tree, uses their role hash
+- The policy names the employee (account and role hash) and the approving role
 - Funder deposits USDC
-- Manager approves (if required)
-- After pay period + release delay, employee claims with auto-generated Merkle proof
-- Dispute and refund paths available
+- A manager approves with the Merkle proof of their own leaf (if required)
+- After pay period + release delay, anyone can claim with the employee's Merkle proof; the pay goes to the named employee
+- The funder or the employee may dispute; the funder refunds a disputed period
 
 ## Architecture
 

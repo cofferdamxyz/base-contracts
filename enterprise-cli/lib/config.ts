@@ -36,7 +36,8 @@ export interface EscrowRecord {
   companyDomain: string;
   funder: string;
   workerNullifier?: string;  // spot
-  workerRole?: string;       // payroll
+  workerRole?: string;       // payroll: the employee's job title (org-tree role)
+  managerRole?: string;      // payroll: the approving job title (org-tree role)
   workerAddress?: string;    // resolved at check-in / claim
   amount: string;            // USDC human units
   state: string;             // Created, Funded, Active, Pending, Released, etc.
