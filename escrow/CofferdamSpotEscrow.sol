@@ -121,8 +121,8 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
     event WitnessAssigned(address indexed witness, address indexed assignedBy);
     event WitnessReplaced(address indexed oldWitness, address indexed newWitness, address indexed replacedBy);
     event WorkerAwarded(address indexed worker, address indexed awardedBy);
-    event KillFeePaid(address indexed worker, uint256 amount, address indexed funder);
-    event DisputeResolved(address indexed worker, uint256 workerAmount, address indexed funder, uint256 funderAmount, address indexed arbiter);
+    event KillFeePaid(address indexed worker, address indexed token, uint256 amount, address indexed funder);
+    event DisputeResolved(address indexed worker, address token, uint256 workerAmount, address indexed funder, uint256 funderAmount, address indexed arbiter);
 
     // ── Modifiers ───────────────────────────────────────────────────────
     modifier onlyState(EscrowState _state) {
@@ -217,7 +217,7 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
         token.safeTransferFrom(msg.sender, address(this), _amount);
         require(token.balanceOf(address(this)) - held == _amount, "Token took a fee");
         state = EscrowState.Funded;
-        emit EscrowFunded(0, _amount, msg.sender);
+        emit EscrowFunded(0, address(token), _amount, msg.sender);
         emit EscrowStateChanged(0, uint8(EscrowState.Created), uint8(EscrowState.Funded), msg.sender, uint64(block.timestamp), bytes32(0));
     }
 
@@ -284,7 +284,7 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
         checkedOutAt = block.timestamp;
         token.safeTransfer(worker, fundedAmount);
         state = EscrowState.Released;
-        emit EscrowReleased(0, fundedAmount, worker);
+        emit EscrowReleased(0, address(token), fundedAmount, worker);
         emit EscrowStateChanged(0, uint8(EscrowState.Active), uint8(EscrowState.Released), msg.sender, uint64(block.timestamp), bytes32(0));
     }
 
@@ -306,14 +306,14 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
         uint256 killFee = awardedWorker != address(0) ? (fundedAmount * policy.killFeeBps) / MAX_BPS : 0;
         if (killFee > 0) {
             token.safeTransfer(awardedWorker, killFee);
-            emit KillFeePaid(awardedWorker, killFee, policy.funder);
+            emit KillFeePaid(awardedWorker, address(token), killFee, policy.funder);
         }
         uint256 funderAmount = fundedAmount - killFee;
         if (funderAmount > 0) {
             token.safeTransfer(policy.funder, funderAmount);
         }
         state = EscrowState.Refunded;
-        emit EscrowRefunded(0, funderAmount, policy.funder);
+        emit EscrowRefunded(0, address(token), funderAmount, policy.funder);
         emit EscrowStateChanged(0, uint8(EscrowState.Funded), uint8(EscrowState.Refunded), msg.sender, uint64(block.timestamp), bytes32(0));
     }
 
@@ -324,7 +324,7 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
         require(block.timestamp > _checkInDeadline(), "Check-in window still open");
         token.safeTransfer(policy.funder, fundedAmount);
         state = EscrowState.Void;
-        emit EscrowRefunded(0, fundedAmount, policy.funder);
+        emit EscrowRefunded(0, address(token), fundedAmount, policy.funder);
         emit EscrowStateChanged(0, uint8(EscrowState.Funded), uint8(EscrowState.Void), msg.sender, uint64(block.timestamp), bytes32(0));
     }
 
@@ -338,7 +338,7 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
         checkedOutAt = block.timestamp;
         token.safeTransfer(worker, fundedAmount);
         state = EscrowState.Released;
-        emit EscrowReleased(0, fundedAmount, worker);
+        emit EscrowReleased(0, address(token), fundedAmount, worker);
         emit EscrowStateChanged(0, uint8(EscrowState.Active), uint8(EscrowState.Released), worker, uint64(block.timestamp), bytes32(0));
     }
 
@@ -379,7 +379,7 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
             token.safeTransfer(policy.funder, funderAmount);
         }
         state = EscrowState.Released;
-        emit DisputeResolved(payTo, _workerAmount, policy.funder, funderAmount, msg.sender);
+        emit DisputeResolved(payTo, address(token), _workerAmount, policy.funder, funderAmount, msg.sender);
         emit EscrowStateChanged(0, uint8(EscrowState.Disputed), uint8(EscrowState.Released), msg.sender, uint64(block.timestamp), disputeReason);
     }
 
@@ -395,7 +395,7 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
         require(payTo != address(0), "No worker");
         token.safeTransfer(payTo, fundedAmount);
         state = EscrowState.Released;
-        emit EscrowReleased(0, fundedAmount, payTo);
+        emit EscrowReleased(0, address(token), fundedAmount, payTo);
         emit EscrowStateChanged(0, uint8(EscrowState.Disputed), uint8(EscrowState.Released), payTo, uint64(block.timestamp), disputeReason);
     }
 

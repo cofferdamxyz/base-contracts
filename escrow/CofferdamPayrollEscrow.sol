@@ -96,7 +96,7 @@ contract CofferdamPayrollEscrow is IEscrow, ReentrancyGuard {
         token.safeTransferFrom(msg.sender, address(this), _amount);
         require(token.balanceOf(address(this)) - held == _amount, "Token took a fee");
         state = EscrowState.Funded;
-        emit EscrowFunded(0, _amount, msg.sender);
+        emit EscrowFunded(0, address(token), _amount, msg.sender);
         emit EscrowStateChanged(0, uint8(EscrowState.Created), uint8(EscrowState.Funded), msg.sender, uint64(block.timestamp), bytes32(0));
     }
 
@@ -129,7 +129,7 @@ contract CofferdamPayrollEscrow is IEscrow, ReentrancyGuard {
         EscrowState prev = state;
         state = EscrowState.Released;
         token.safeTransfer(policy.worker, fundedAmount);
-        emit EscrowReleased(0, fundedAmount, policy.worker);
+        emit EscrowReleased(0, address(token), fundedAmount, policy.worker);
         emit EscrowStateChanged(0, uint8(prev), uint8(EscrowState.Released), policy.worker, uint64(block.timestamp), bytes32(0));
     }
 
@@ -151,7 +151,7 @@ contract CofferdamPayrollEscrow is IEscrow, ReentrancyGuard {
     function refund() external onlyFunder onlyState(EscrowState.Disputed) nonReentrant {
         token.safeTransfer(funder, fundedAmount);
         state = EscrowState.Refunded;
-        emit EscrowRefunded(0, fundedAmount, funder);
+        emit EscrowRefunded(0, address(token), fundedAmount, funder);
         emit EscrowStateChanged(0, uint8(EscrowState.Disputed), uint8(EscrowState.Refunded), msg.sender, uint64(block.timestamp), bytes32(0));
     }
 

@@ -28,10 +28,12 @@ interface IEscrow {
         bytes32 proofHash
     );
 
-    // Amounts are in the escrow's token's base units (its `token()`; the
-    // factory's creation event names it too), never a fixed-decimal dollar.
-    event EscrowFunded(uint256 indexed escrowId, uint256 amount, address indexed funder);
-    event EscrowReleased(uint256 indexed escrowId, uint256 amount, address indexed worker);
+    // Every event that moves an amount names the token it is in (workspace
+    // decision 0100, question 7: the founder, 2026-11-26), and the amount is in
+    // that token's base units, never a fixed-decimal dollar: an indexer reads
+    // the token's `decimals()` (or the factory's `TokenAllowed`) to scale it.
+    event EscrowFunded(uint256 indexed escrowId, address indexed token, uint256 amount, address indexed funder);
+    event EscrowReleased(uint256 indexed escrowId, address indexed token, uint256 amount, address indexed worker);
     event EscrowDisputed(uint256 indexed escrowId, address indexed disputer, bytes32 reason);
-    event EscrowRefunded(uint256 indexed escrowId, uint256 amount, address indexed funder);
+    event EscrowRefunded(uint256 indexed escrowId, address indexed token, uint256 amount, address indexed funder);
 }
