@@ -92,7 +92,8 @@ async function createSpot(rpcUrl: string, wallet: PrefundedWallet): Promise<void
   const signer = createSigner(wallet, rpcUrl);
   const factory = getContract(signer, 'enterprise/escrow/EscrowFactory', state.escrowFactory);
 
-  const tx = await factory.createSpotEscrow(policy);
+  // The escrow's token comes first and must be on the factory's allowlist; the salt fixes the CREATE2 address.
+  const tx = await factory.createSpotEscrow(state.usdcAddress, policy, ethers.hexlify(ethers.randomBytes(32)));
   const receipt = await tx.wait();
   printKV('Status', receipt!.status === 1 ? '✓ Success' : '✗ Failed');
   printKV('Tx', tx.hash);

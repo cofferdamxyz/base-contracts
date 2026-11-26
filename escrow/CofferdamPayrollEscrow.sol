@@ -3,6 +3,7 @@ pragma solidity 0.8.28;
 
 import {IEscrow} from "./IEscrow.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 /// @title CofferdamPayrollEscrow — one calendar pay period for one employee
@@ -17,6 +18,10 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 ///         the worker named in the policy and nobody else. The funder or the
 ///         worker may `dispute` while the window is open; only the funder may
 ///         `refund` a disputed period.
+///
+///         Currency: one ERC-20, `token`, fixed at creation from the
+///         EscrowFactory's allowlist (workspace decision 0100, question 7);
+///         `fundedAmount` is in its base units, whatever its decimals.
 ///
 ///         Not here yet (workspace docs/architecture/contracts.md): a neutral
 ///         arbiter for payroll disputes, and a leaf that survives the worker's
@@ -35,7 +40,10 @@ contract CofferdamPayrollEscrow is IEscrow, ReentrancyGuard {
     }
 
     // ── Storage ───────────────────────────────────────────
-    IERC20 public immutable USDC;
+    using SafeERC20 for IERC20;
+
+    /// @notice The one ERC-20 this escrow holds and pays out, fixed at creation.
+    IERC20 public immutable token;
     PayrollEscrowPolicy public policy;
     EscrowState public state;
     uint256 public fundedAmount;
@@ -60,18 +68,19 @@ contract CofferdamPayrollEscrow is IEscrow, ReentrancyGuard {
 
     // ── Constructor ───────────────────────────────────────
     constructor(
-        address _usdc,
+        address _token,
         address _funder,
         bytes32 _companyOrgRoot,
         PayrollEscrowPolicy memory _policy
     ) {
+        require(_token != address(0), "Token required");
         require(_funder != address(0), "Funder cannot be zero");
         require(_companyOrgRoot != bytes32(0), "Org root required");
         require(_policy.worker != address(0), "Worker cannot be zero");
         require(_policy.worker != _funder, "Worker cannot be funder");
         require(_policy.payPeriodEnd >= _policy.payPeriodStart, "Period ends before it starts");
         require(!_policy.managerApproval || _policy.managerRole != bytes32(0), "Manager role required");
-        USDC = IERC20(_usdc);
+        token = IERC20(_token);
         funder = _funder;
         companyOrgRoot = _companyOrgRoot;
         policy = _policy;
@@ -83,7 +92,9 @@ contract CofferdamPayrollEscrow is IEscrow, ReentrancyGuard {
     function fund(uint256 _amount) external onlyFunder onlyState(EscrowState.Created) nonReentrant {
         require(_amount > 0, "Amount must be > 0");
         fundedAmount = _amount;
-        USDC.transferFrom(msg.sender, address(this), _amount);
+        uint256 held = token.balanceOf(address(this));
+        token.safeTransferFrom(msg.sender, address(this), _amount);
+        require(token.balanceOf(address(this)) - held == _amount, "Token took a fee");
         state = EscrowState.Funded;
         emit EscrowFunded(0, _amount, msg.sender);
         emit EscrowStateChanged(0, uint8(EscrowState.Created), uint8(EscrowState.Funded), msg.sender, uint64(block.timestamp), bytes32(0));
@@ -117,7 +128,7 @@ contract CofferdamPayrollEscrow is IEscrow, ReentrancyGuard {
 
         EscrowState prev = state;
         state = EscrowState.Released;
-        USDC.transfer(policy.worker, fundedAmount);
+        token.safeTransfer(policy.worker, fundedAmount);
         emit EscrowReleased(0, fundedAmount, policy.worker);
         emit EscrowStateChanged(0, uint8(prev), uint8(EscrowState.Released), policy.worker, uint64(block.timestamp), bytes32(0));
     }
@@ -138,7 +149,7 @@ contract CofferdamPayrollEscrow is IEscrow, ReentrancyGuard {
     /// @notice The funder takes a disputed period back. A neutral resolution
     ///         path for payroll disputes is not designed yet.
     function refund() external onlyFunder onlyState(EscrowState.Disputed) nonReentrant {
-        USDC.transfer(funder, fundedAmount);
+        token.safeTransfer(funder, fundedAmount);
         state = EscrowState.Refunded;
         emit EscrowRefunded(0, fundedAmount, funder);
         emit EscrowStateChanged(0, uint8(EscrowState.Disputed), uint8(EscrowState.Refunded), msg.sender, uint64(block.timestamp), bytes32(0));

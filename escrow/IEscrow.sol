@@ -8,10 +8,10 @@ interface IEscrow {
     // ── States ──────────────────────────────────────────────────────────
     enum EscrowState {
         Created,    // 0 — escrow deployed, not yet funded
-        Funded,     // 1 — funder has deposited USDC
+        Funded,     // 1 — funder has deposited the escrow's token
         Active,     // 2 — worker checked in (Spot only) / period active
         Pending,    // 3 — awaiting release condition (manager approval, delay)
-        Released,   // 4 — USDC released to worker
+        Released,   // 4 — token released to worker
         Disputed,   // 5 — dispute raised within disputeWindow
         Cancelled,  // 6 — funder cancelled before funding
         Refunded,   // 7 — funds returned to funder
@@ -28,6 +28,8 @@ interface IEscrow {
         bytes32 proofHash
     );
 
+    // Amounts are in the escrow's token's base units (its `token()`; the
+    // factory's creation event names it too), never a fixed-decimal dollar.
     event EscrowFunded(uint256 indexed escrowId, uint256 amount, address indexed funder);
     event EscrowReleased(uint256 indexed escrowId, uint256 amount, address indexed worker);
     event EscrowDisputed(uint256 indexed escrowId, address indexed disputer, bytes32 reason);

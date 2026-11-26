@@ -125,7 +125,8 @@ async function createPayroll(rpcUrl: string, wallet: PrefundedWallet): Promise<v
   const signer = createSigner(wallet, rpcUrl);
   const factory = getContract(signer, 'enterprise/escrow/EscrowFactory', state.escrowFactory);
 
-  const tx = await factory.createPayrollEscrow(funderAddr, company.orgTree.merkleRoot, policy);
+  // The escrow's token comes first and must be on the factory's allowlist.
+  const tx = await factory.createPayrollEscrow(state.usdcAddress, funderAddr, company.orgTree.merkleRoot, policy, ethers.hexlify(ethers.randomBytes(32)));
   const receipt = await tx.wait();
   printKV('Status', receipt!.status === 1 ? '✓ Success' : '✗ Failed');
   printKV('Tx', tx.hash);

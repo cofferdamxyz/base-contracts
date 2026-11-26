@@ -3,6 +3,7 @@ pragma solidity 0.8.28;
 
 import {IEscrow} from "./IEscrow.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 /// @title CofferdamSpotEscrow — temporary / gig work escrow
@@ -14,7 +15,7 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 ///   - Funder    (Finance): funds the escrow; cancels/refunds before check-in
 ///   - Recruiter (HR):      awards the worker, assigns/replaces the witness
 ///   - Witness   (Supervisor): attests worker check-in + check-out
-///   - Worker:              receives USDC on witness check-out
+///   - Worker:              receives the escrow's token on witness check-out
 ///   - Arbiter   (neutral): resolves disputes (mediator / platform multisig)
 ///
 /// Roles may overlap where a vertical requires it. B2B keeps Finance, HR and
@@ -27,7 +28,16 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 /// Flow: fund → awardWorker → setWitness (if needed) → checkIn(worker) → checkOut()
 ///       Funds are locked first; the worker is awarded immediately after (in
 ///       real life these happen almost simultaneously). Checkout auto-releases
-///       USDC to the worker.
+///       the token to the worker.
+///
+/// Currency: each escrow holds one ERC-20, `token`, fixed at construction and
+/// immutable (workspace decision 0100, question 7, ruled 2026-11-26). The
+/// EscrowFactory creates escrows only in tokens on its owner's allowlist
+/// (USDC, BRS). Every amount here (`policy.amount`, `fund`, the kill fee, a
+/// dispute split) is in the token's own base units, so the escrow reads no
+/// decimals: 1 USDC is 1e6, 1 BRS on Base 1e6, 1 pBRL on Base Sepolia 1e18.
+/// Because the token is an immutable, it is part of the runtime code: the
+/// code hash differs per token (decision 0016's code-hash grants).
 ///
 /// Exit paths (worker-protective by design — the witness is company-appointed,
 /// so timeout/inaction risk must NOT let the company starve a worker who showed
@@ -78,7 +88,10 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
     uint16 internal constant MAX_KILL_FEE_BPS = 2_500; // 25% ceiling
 
     // ── Storage ─────────────────────────────────────────────────────────
-    IERC20 public immutable USDC;
+    using SafeERC20 for IERC20;
+
+    /// @notice The one ERC-20 this escrow holds and pays out, fixed at creation.
+    IERC20 public immutable token;
     /// @notice True when the escrow was created with funder == witness, i.e. the
     ///         party paying is also the party attesting. This is the consumer
     ///         shape (a hirer engaging one worker directly, with no separate
@@ -138,7 +151,8 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
     }
 
     // ── Constructor ─────────────────────────────────────────────────────
-    constructor(address _usdc, SpotEscrowPolicy memory _policy) {
+    constructor(address _token, SpotEscrowPolicy memory _policy) {
+        require(_token != address(0), "Token required");
         require(_policy.witness != address(0), "Witness required");
         require(_policy.recruiter != address(0), "Recruiter required");
         require(_policy.arbiter != address(0), "Arbiter required");
@@ -156,7 +170,7 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
             _policy.killFeeBps >= MIN_KILL_FEE_BPS && _policy.killFeeBps <= MAX_KILL_FEE_BPS,
             "killFeeBps out of range [500,2500]"
         );
-        USDC = IERC20(_usdc);
+        token = IERC20(_token);
         policy = _policy;
         state = EscrowState.Created;
         createdAt = block.timestamp;
@@ -189,14 +203,19 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
         emit WorkerAwarded(_worker, msg.sender);
     }
 
-    /// @notice Funder deposits USDC. Called first; the worker is awarded right
-    ///         after funding (see awardWorker). Check-in requires an awarded
-    ///         worker, so funds can never activate without a selected worker.
+    /// @notice Funder deposits the token. Called first; the worker is awarded
+    ///         right after funding (see awardWorker). Check-in requires an
+    ///         awarded worker, so funds can never activate without a selected
+    ///         worker. The escrow must receive exactly `_amount`: a token that
+    ///         takes a fee on transfer would leave every payout short, so it is
+    ///         refused here even if it reached the factory's allowlist.
     function fund(uint256 _amount) external onlyFunder onlyState(EscrowState.Created) nonReentrant {
         require(_amount > 0, "Amount must be > 0");
         require(policy.amount == 0 || _amount == policy.amount, "Amount != agreed");
         fundedAmount = _amount;
-        USDC.transferFrom(msg.sender, address(this), _amount);
+        uint256 held = token.balanceOf(address(this));
+        token.safeTransferFrom(msg.sender, address(this), _amount);
+        require(token.balanceOf(address(this)) - held == _amount, "Token took a fee");
         state = EscrowState.Funded;
         emit EscrowFunded(0, _amount, msg.sender);
         emit EscrowStateChanged(0, uint8(EscrowState.Created), uint8(EscrowState.Funded), msg.sender, uint64(block.timestamp), bytes32(0));
@@ -260,10 +279,10 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
         emit EscrowStateChanged(0, uint8(EscrowState.Funded), uint8(EscrowState.Active), _worker, uint64(block.timestamp), bytes32(0));
     }
 
-    /// @notice Witness checks out the worker. Auto-releases USDC to worker.
+    /// @notice Witness checks out the worker. Auto-releases the token to the worker.
     function checkOut() external onlyWitness onlyState(EscrowState.Active) nonReentrant {
         checkedOutAt = block.timestamp;
-        USDC.transfer(worker, fundedAmount);
+        token.safeTransfer(worker, fundedAmount);
         state = EscrowState.Released;
         emit EscrowReleased(0, fundedAmount, worker);
         emit EscrowStateChanged(0, uint8(EscrowState.Active), uint8(EscrowState.Released), msg.sender, uint64(block.timestamp), bytes32(0));
@@ -286,12 +305,12 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
         // receive would otherwise stay in the contract for good.
         uint256 killFee = awardedWorker != address(0) ? (fundedAmount * policy.killFeeBps) / MAX_BPS : 0;
         if (killFee > 0) {
-            USDC.transfer(awardedWorker, killFee);
+            token.safeTransfer(awardedWorker, killFee);
             emit KillFeePaid(awardedWorker, killFee, policy.funder);
         }
         uint256 funderAmount = fundedAmount - killFee;
         if (funderAmount > 0) {
-            USDC.transfer(policy.funder, funderAmount);
+            token.safeTransfer(policy.funder, funderAmount);
         }
         state = EscrowState.Refunded;
         emit EscrowRefunded(0, funderAmount, policy.funder);
@@ -303,7 +322,7 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
     ///         failed to show, mirroring staffing-platform no-show policy.
     function reclaimNoShow() external onlyFunder onlyState(EscrowState.Funded) nonReentrant {
         require(block.timestamp > _checkInDeadline(), "Check-in window still open");
-        USDC.transfer(policy.funder, fundedAmount);
+        token.safeTransfer(policy.funder, fundedAmount);
         state = EscrowState.Void;
         emit EscrowRefunded(0, fundedAmount, policy.funder);
         emit EscrowStateChanged(0, uint8(EscrowState.Funded), uint8(EscrowState.Void), msg.sender, uint64(block.timestamp), bytes32(0));
@@ -317,7 +336,7 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
     function claimAfterCheckoutTimeout() external onlyState(EscrowState.Active) nonReentrant {
         require(block.timestamp > checkedInAt + policy.checkOutTimeout, "Checkout timeout not reached");
         checkedOutAt = block.timestamp;
-        USDC.transfer(worker, fundedAmount);
+        token.safeTransfer(worker, fundedAmount);
         state = EscrowState.Released;
         emit EscrowReleased(0, fundedAmount, worker);
         emit EscrowStateChanged(0, uint8(EscrowState.Active), uint8(EscrowState.Released), worker, uint64(block.timestamp), bytes32(0));
@@ -353,11 +372,11 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
         address payTo = worker != address(0) ? worker : awardedWorker;
         require(payTo != address(0), "No worker");
         if (_workerAmount > 0) {
-            USDC.transfer(payTo, _workerAmount);
+            token.safeTransfer(payTo, _workerAmount);
         }
         uint256 funderAmount = fundedAmount - _workerAmount;
         if (funderAmount > 0) {
-            USDC.transfer(policy.funder, funderAmount);
+            token.safeTransfer(policy.funder, funderAmount);
         }
         state = EscrowState.Released;
         emit DisputeResolved(payTo, _workerAmount, policy.funder, funderAmount, msg.sender);
@@ -374,7 +393,7 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
         require(block.timestamp > disputedAt + policy.disputeWindow, "Dispute window still open");
         address payTo = worker != address(0) ? worker : awardedWorker;
         require(payTo != address(0), "No worker");
-        USDC.transfer(payTo, fundedAmount);
+        token.safeTransfer(payTo, fundedAmount);
         state = EscrowState.Released;
         emit EscrowReleased(0, fundedAmount, payTo);
         emit EscrowStateChanged(0, uint8(EscrowState.Disputed), uint8(EscrowState.Released), payTo, uint64(block.timestamp), disputeReason);

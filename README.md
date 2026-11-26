@@ -67,13 +67,25 @@ Stores the Merkle root of each company's organizational tree. The root reveals z
 
 ### EscrowFactory
 
-Single entry point for deploying escrows. Uses CREATE for deterministic addresses.
+Single entry point for deploying escrows. Uses CREATE2 for deterministic addresses.
+
+**Currency.** Each escrow holds one ERC-20, named at creation and immutable in
+that escrow (workspace decision 0100, question 7, ruled 2026-11-26). The factory
+creates escrows only in tokens on `allowedTokens`, which only its owner (the
+Cofferdam Safe on mainnet) changes: USDC and BRS (Pods' pBRL on Base Sepolia).
+Amounts are in the token's base units, so the escrows read no decimals (USDC
+and mainnet BRS 6, pBRL 18). Removing a token stops new escrows in it; escrows
+already made keep working. The escrows move tokens through SafeERC20 and refuse
+a `fund` that delivers less than the amount (a fee-on-transfer token).
 
 **Functions:**
 | Function | Purpose |
 |---|---|
-| `createSpotEscrow(policy)` | Deploy a `CofferdamSpotEscrow` |
-| `createPayrollEscrow(funder, companyOrgRoot, policy)` | Deploy a `CofferdamPayrollEscrow` |
+| `createSpotEscrow(token, policy, salt)` | Deploy a `CofferdamSpotEscrow` in an allowed token |
+| `predictSpotEscrowAddress(token, policy, salt)` | Its CREATE2 address |
+| `createPayrollEscrow(token, funder, companyOrgRoot, policy, salt)` | Deploy a `CofferdamPayrollEscrow` in an allowed token |
+| `allowToken(token)` / `disallowToken(token)` | Owner: change the allowlist (`TokenAllowed` carries the token's decimals) |
+| `authorize(caller)` / `revoke(caller)` | Owner: who may create escrows |
 
 ### CofferdamSpotEscrow
 
@@ -88,10 +100,10 @@ Created → Funded → Active → Pending → Released
 
 **Flow:**
 1. **Funder** creates escrow with policy (funder, workerNullifier, timeouts, witness)
-2. **Funder** calls `fund(amount)` — deposits USDC
+2. **Funder** calls `fund(amount)` — deposits the escrow's token
 3. **Worker** calls `checkIn(workerAddress)` — resolves identity, starts work
 4. **Worker** calls `checkOut()` — completes work
-5. After dispute window, **anyone** calls `release()` — USDC transferred to worker
+5. After dispute window, **anyone** calls `release()` — the token transferred to worker
 6. **Funder** can `cancel()` before funding or `refund()` after funding (if funded but not checked in)
 
 **Policy struct:**
@@ -274,7 +286,7 @@ Company treasury now holds USDC on Base
 Finance employee creates payroll intent
     → Selects employee from org tree
     → Sets pay period, amount, manager approval flag
-    → EscrowFactory.createPayrollEscrow(companyWallet, orgRoot, policy)
+    → EscrowFactory.createPayrollEscrow(USDC, companyWallet, orgRoot, policy, salt)
     → Funder = companyWallet (always the treasury)
     ↓
 Company treasury funds the escrow
@@ -293,7 +305,7 @@ After payPeriodEnd + releaseDelay, employee claims
 
 ```
 Company creates spot escrow for a gig/contract
-    → EscrowFactory.createSpotEscrow(policy)
+    → EscrowFactory.createSpotEscrow(USDC, policy, salt)
     → Worker identity = Self.xyz nullifier (not org tree)
     ↓
 Treasury funds escrow
@@ -458,10 +470,10 @@ After 2-day dispute window:
 ```solidity
 enum EscrowState {
     Created,    // 0 — deployed, not funded
-    Funded,     // 1 — USDC deposited
+    Funded,     // 1 — the escrow's token deposited
     Active,     // 2 — worker checked in (Spot only)
     Pending,    // 3 — awaiting release condition
-    Released,   // 4 — USDC released to worker
+    Released,   // 4 — the token released to worker
     Disputed,   // 5 — dispute raised
     Cancelled,  // 6 — funder cancelled before funding
     Refunded,   // 7 — funds returned to funder
