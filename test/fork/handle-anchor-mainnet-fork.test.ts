@@ -219,7 +219,12 @@ describe('CofferdamHandleAnchor deployed by the mainnet path on a fork of Base m
     await rejects(c.deploy({ HANDLE_REGISTRARS: `${CDP.address},${c.keystone.address}` }), /signs for the Safe/);
     await rejects(c.deploy({ HANDLE_REGISTRARS: c.relayer.address }), /plane's relayer/);
     await rejects(c.deploy({ HANDLE_REGISTRARS: CDP.address, HANDLE_SAFE_DELAY_SECONDS: '600' }), /safeDelay 600/);
-    await rejects(c.deploy({ HANDLE_REGISTRARS: `${CDP.address},${SAFE_V141.proxyFactory}` }), /has code/);
+    await rejects(c.deploy({ HANDLE_REGISTRARS: `${CDP.address},${SAFE_V141.proxyFactory}` }), /is a contract: a hot key is a plain EOA/);
+    // An EOA carrying an EIP-7702 delegation (the designator 0xef0100 ‖ delegate, set on a fresh address; on Base mainnet
+    // the public test keys' accounts are delegated like this, which the Ledger dry run of 2026-11-28 met).
+    const delegated = ethers.Wallet.createRandom().address;
+    await network.provider.send('hardhat_setCode', [delegated, '0xef0100' + '8a'.repeat(20)]);
+    await rejects(c.deploy({ HANDLE_REGISTRARS: `${CDP.address},${delegated}` }), /carries an EIP-7702 delegation/);
     const nonceAfterChecks = await ethers.provider.getTransactionCount(c.deployer.address);
     expect(nonceAfterChecks).to.equal(nonce);
 

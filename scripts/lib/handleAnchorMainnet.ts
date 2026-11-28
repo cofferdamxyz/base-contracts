@@ -33,6 +33,7 @@ import {
   type HandleAnchorDelays,
 } from './handleAnchorDeploy';
 import { productionOwnerRefusal } from './productionSafe';
+import { hotKeyCodeRefusal } from './relayPaymaster';
 
 /** The registrars a mainnet anchor lists from its first block: the CDP account and the sealed standby. */
 export const MAINNET_MAX_INITIAL_REGISTRARS = 2;
@@ -212,6 +213,9 @@ export async function deployHandleAnchorMainnet(o: {
   const ownerRefused = productionOwnerRefusal(safe, facts, { deployer, recordedSafe: o.recorded.safe });
   if (ownerRefused) throw new Error(ownerRefused);
   for (const registrar of registrars) {
+    // A 7702-delegated EOA is named as such, before the generic "has code" refusal.
+    const delegated = hotKeyCodeRefusal('The registrar', registrar, await o.provider.getCode(registrar));
+    if (delegated) throw new Error(delegated);
     const refused = registrarRefusal({
       registrar,
       deployer,

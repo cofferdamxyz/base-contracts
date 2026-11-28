@@ -374,7 +374,11 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
     // Never the relayer, a Safe owner or a contract as registrar, as the anchor's deploy refuses them.
     await rejects(proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: c.relayer.address }), /the plane's relayer/);
     await rejects(proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: c.owners[0].address }), /signs for the Safe/);
-    await rejects(proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: await c.paymaster.getAddress() }), /has code/);
+    await rejects(proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: await c.paymaster.getAddress() }), /is a contract/);
+    // An EOA carrying an EIP-7702 delegation (the designator 0xef0100 ‖ delegate, set on a fresh address).
+    const delegated = ethers.Wallet.createRandom().address;
+    await network.provider.send('hardhat_setCode', [delegated, '0xef0100' + '8a'.repeat(20)]);
+    await rejects(proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: delegated }), /EIP-7702 delegation/);
     await proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: c.newRelayer.address });
     await rejects(proposeAndExecute(c, 'anchor-registrar-add', { REGISTRAR: c.newRelayer.address }), /revert/i);
   });

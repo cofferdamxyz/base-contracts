@@ -51,7 +51,8 @@ describe('safe-propose (scripts/lib/safeProposal.ts)', function () {
     const o = { safe: SAFE, owners: facts.owners, deployer: OTHER, code: '0x' };
     const fresh = Wallet.createRandom().address;
     expect(attesterRefusal(fresh, o)).to.equal(null);
-    expect(attesterRefusal(fresh, { ...o, code: '0xef0100' + '11'.repeat(20) })).to.equal(null); // an EIP-7702 EOA
+    // A delegated EOA is refused as every hot key is (seen live: Base mainnet's well-known test accounts are delegated).
+    expect(attesterRefusal(fresh, { ...o, code: '0xef0100' + '11'.repeat(20) })).to.match(/EIP-7702 delegation/);
     expect(attesterRefusal(fresh, { ...o, code: '0x6080' })).to.match(/is a contract/);
     expect(attesterRefusal(SAFE, o)).to.match(/the Safe itself/);
     expect(attesterRefusal(B.address, o)).to.match(/owner of the Safe/);
