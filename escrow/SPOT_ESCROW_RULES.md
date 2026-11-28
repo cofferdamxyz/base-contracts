@@ -66,8 +66,12 @@ keeps an enforceable guarantee of payment.
 | **Funder** | Company finance | Funds escrow; cancels/refunds before check-in |
 | **Recruiter** | Company HR | Awards the worker; assigns/replaces the witness |
 | **Witness** | On-site supervisor (company-appointed) | Attests check-in and check-out |
-| **Worker** | The gig worker | Receives USDC on check-out; can claim on timeout; can dispute |
+| **Worker** | The gig worker | Receives the escrow's token on check-out; can claim on timeout; can dispute |
 | **Arbiter** | Neutral mediator / platform multisig | Resolves disputes by splitting funds |
+
+The arbiter is never the funder, the recruiter, the witness or the awarded worker
+(checked at construction, in `setWitness` and in `awardWorker`), and the worker is
+never the funder, the recruiter or the witness.
 
 ---
 
@@ -261,8 +265,8 @@ of the blind-trust status quo, where cancellation terms are opaque or nonexisten
 
 ## 7. Creation parameters
 
-A spot escrow is created by calling `EscrowFactory.createSpotEscrow(policy, salt)`
-(only `authorize`d callers). Inputs come in three layers.
+A spot escrow is created by calling `EscrowFactory.createSpotEscrow(token, policy, salt)`
+(only `authorize`d callers, only in a token on the factory's allowlist). Inputs come in three layers.
 
 ### 7.1 `SpotEscrowPolicy` (12 fields)
 
@@ -270,13 +274,13 @@ A spot escrow is created by calling `EscrowFactory.createSpotEscrow(policy, salt
 |-------|------|---------|-----------------|--------------|
 | `funder` | `address` | Company Finance wallet (funds, can refund/reclaim) | non-zero | signed-in Finance wallet |
 | `recruiter` | `address` | HR — awards worker, assigns/replaces witness | required non-zero | signed-in HR wallet |
-| `workerNullifier` | `bytes32` | Self.xyz identity nullifier (not a Merkle leaf) | — | random per create |
+| `workerNullifier` | `bytes32` | Unchecked: stored and emitted in `SpotEscrowCreated`, never read. Pass zero: a nullifier here would publish a person's identifier beside the job (workspace decision 0059). Leaves the policy with the clearance build (decisions 0083, 0103) | `0x0` | `0x0` |
 | `checkInTimeout` | `uint32` (s) | Window for the worker to check in (Rule C) | — | **selectable** 1h / 6h / 24h / 3d (default 1h) |
 | `checkOutTimeout` | `uint32` (s) | After this, a checked-in worker can self-claim (Rule D) | — | **selectable** 2m / 1h / 8h / 24h (default 2m demo) |
 | `witness` | `address` | On-site supervisor (company-appointed; replaceable) | required non-zero | HR (fallback) |
 | `arbiter` | `address` | Neutral dispute resolver | required non-zero | platform wallet |
 | `killFeeBps` | `uint16` | Funder-cancellation fee paid to the worker (Rule B) | **500–2500 (5%–25%)**, default 1000 (10%) | **selectable** 5 / 10 / 15 / 25% |
-| `amount` | `uint256` | **Agreed pay.** If non-zero, `fund()` must deposit exactly this — the worker gets an on-chain guarantee of the payout before accepting. `0` = unspecified (any amount). | `0` or exact USDC (6dp) | demo amount (1 USDC) |
+| `amount` | `uint256` | **Agreed pay.** If non-zero, `fund()` must deposit exactly this — the worker gets an on-chain guarantee of the payout before accepting. `0` = unspecified (any amount). | `0` or an exact amount in the token's base units | demo amount (1 USDC) |
 | `termsHash` | `bytes32` | Hash/pointer to the off-chain terms the worker accepted — binds the escrow to the agreement and gives the arbiter evidence. `0x0` = none. | any 32 bytes | demo terms hash |
 | `jobStartTime` | `uint64` (unix s) | Scheduled start; the check-in window (Rule C) counts from here instead of creation. `0` = effective at creation. | `0` or future timestamp | `0` (at creation) |
 | `disputeWindow` | `uint32` (s) | Bounds how long the arbiter has; after it the worker can claim a stuck dispute (Rule G). `0` = no deadline (arbiter must resolve). | `0` or seconds | **selectable** off / 2m / 24h / 7d (default 2m demo) |
@@ -285,13 +289,13 @@ A spot escrow is created by calling `EscrowFactory.createSpotEscrow(policy, salt
 
 | Input | Type | Meaning |
 |-------|------|---------|
-| `salt` | `bytes32` | Deterministic address seed; pre-compute the escrow address with `predictSpotEscrowAddress(policy, salt)` before deploying. Demo uses `recruiterId:workerId:timestamp`. |
+| `salt` | `bytes32` | Deterministic address seed; pre-compute the escrow address with `predictSpotEscrowAddress(token, policy, salt)` before deploying. Demo uses `recruiterId:workerId:timestamp`. |
 
-### 7.3 Fixed at the factory (not per-escrow)
+### 7.3 The token and the factory
 
 | Input | Where | Meaning |
 |-------|-------|---------|
-| `USDC` | factory immutable | Settlement token, set once at factory deploy — every escrow from a factory shares it. Not a per-escrow parameter. |
+| `token` | `createSpotEscrow`'s first argument, immutable in the escrow | The escrow's one ERC-20, from the factory's `allowedTokens`, which only the factory's owner changes (USDC and BRS; pBRL on Base Sepolia). Amounts are in its base units. Part of the CREATE2 address and of the runtime code hash. |
 | authorization | factory `authorizedCallers` | Only authorized callers (HR / backend) may create escrows. |
 
 > **On the funded amount:** when `amount` is set in the policy, `fund()` must deposit

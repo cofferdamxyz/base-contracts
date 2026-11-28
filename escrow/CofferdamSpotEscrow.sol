@@ -8,8 +8,12 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 
 /// @title CofferdamSpotEscrow — temporary / gig work escrow
 /// @notice For vacancy fills, contractors, and one-off assignments.
-///         Worker is NOT an employee — identity via Self.xyz nullifier,
-///         not Merkle org tree. Features witness-gated check-in / check-out.
+///         The worker is NOT an employee and is in no org tree: the recruiter
+///         awards an address, and whether that worker may be hired (a bound
+///         passport, KYC) is checked off-chain before the award (workspace
+///         docs/architecture/contracts.md; an on-chain clearance at award is
+///         planned, decisions 0083 and 0103). Features witness-gated check-in /
+///         check-out.
 ///
 /// Roles:
 ///   - Funder    (Finance): funds the escrow; cancels/refunds before check-in
@@ -67,7 +71,7 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
     struct SpotEscrowPolicy {
         address funder;          // company wallet (Finance)
         address recruiter;       // HR — can assign/replace witness
-        bytes32 workerNullifier; // Self.xyz nullifier (not Merkle leaf)
+        bytes32 workerNullifier; // unchecked: stored and emitted, never read. Pass zero: a nullifier here would be published beside the job (decision 0059); the field leaves with the clearance build
         uint32  checkInTimeout;  // worker must check in within N seconds
         uint32  checkOutTimeout; // worker can claim after N seconds if no checkout
         address witness;         // on-site supervisor (always required)
@@ -105,7 +109,7 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
     uint256 public createdAt;
     uint256 public checkedInAt;
     uint256 public checkedOutAt;
-    address public worker; // resolved from nullifier at check-in
+    address public worker; // the awarded worker, set when the witness checks them in
     address public awardedWorker; // set by recruiter when worker is selected
     bytes32 public disputeReason; // reason hash from raiseDispute
     uint256 public disputedAt;    // timestamp the dispute was raised (for disputeWindow)
@@ -192,12 +196,15 @@ contract CofferdamSpotEscrow is IEscrow, ReentrancyGuard {
 
     /// @notice Recruiter awards a worker after candidate review. Must be called
     ///         AFTER fund() (escrow Funded) and before check-in. Worker cannot
-    ///         be changed after award.
+    ///         be changed after award. The worker is never the arbiter: an
+    ///         awarded arbiter could raise a dispute as the worker and then
+    ///         resolve it to itself, which the arbiter's neutrality forbids.
     function awardWorker(address _worker) external onlyRecruiter onlyState(EscrowState.Funded) {
         require(_worker != address(0), "Worker cannot be zero");
         require(_worker != policy.funder, "Worker cannot be funder");
         require(_worker != policy.recruiter, "Worker cannot be recruiter");
         require(_worker != policy.witness, "Worker cannot be witness");
+        require(_worker != policy.arbiter, "Worker cannot be arbiter");
         require(awardedWorker == address(0), "Worker already awarded");
         awardedWorker = _worker;
         emit WorkerAwarded(_worker, msg.sender);

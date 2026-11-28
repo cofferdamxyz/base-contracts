@@ -2,8 +2,10 @@
 pragma solidity 0.8.28;
 
 /// @title IEscrow — Shared interface for Spot and Payroll escrows
-/// @notice Defines the standardized event and state enum used by all
-///         Cofferdam enterprise escrow contracts.
+/// @notice The state enum and the events every Cofferdam escrow emits
+///         (`CofferdamSpotEscrow`, `CofferdamPayrollEscrow`). Each escrow is
+///         its own contract, so `escrowId` is always 0: the escrow's address
+///         is its identity (the event's emitter).
 interface IEscrow {
     // ── States ──────────────────────────────────────────────────────────
     enum EscrowState {
