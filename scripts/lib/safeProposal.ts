@@ -10,7 +10,7 @@
 // without the scripts. Signs nothing and holds no key.
 
 import { ethers } from 'ethers';
-import { SAFE_V141, type SafeFacts, devKeyExceptionRequested } from './devKeyException';
+import { DEV_KEY_EXCEPTION, SAFE_V141, type SafeFacts, devKeyExceptionRequested } from './devKeyException';
 import { productionOwnerRefusal } from './productionSafe';
 import { readSafeFacts } from './safeFacts';
 import { ANCHOR_SAFE_ACTIONS, AnchorSafeAction, anchorCall, isAnchorSafeAction } from './handleAnchor';
@@ -264,8 +264,27 @@ export const PAYMASTER_SAFE_ACTIONS = [
   'paymaster-accept-ownership',
 ] as const;
 export const IDENTITY_PROPOSE_ACTIONS = ['pause', 'unpause', 'set-test-account', 'adapter-propose', 'adapter-activate', 'adapter-cancel'] as const;
+/**
+ * CofferdamCeremonyAttesterRegistry: list the ceremony attester (the CDP
+ * `ceremony-attester` account, decision 0090 item 5) and remove one at once in
+ * an incident (item 13); its two-step ownership.
+ */
+export const CEREMONY_SAFE_ACTIONS = [
+  'ceremony-attester-add',
+  'ceremony-attester-remove',
+  'ceremony-transfer-ownership',
+  'ceremony-accept-ownership',
+] as const;
+/** CofferdamModuleRegistry: allow or disallow an authority module; its two-step ownership. */
+export const MODULE_SAFE_ACTIONS = ['module-allow', 'module-disallow', 'module-transfer-ownership', 'module-accept-ownership'] as const;
 /** What safe-propose.ts takes. safe-exec's drills are two transactions each: propose their steps one by one. */
-export const PROPOSE_ACTIONS = [...IDENTITY_PROPOSE_ACTIONS, ...ANCHOR_SAFE_ACTIONS, ...PAYMASTER_SAFE_ACTIONS] as const;
+export const PROPOSE_ACTIONS = [
+  ...IDENTITY_PROPOSE_ACTIONS,
+  ...ANCHOR_SAFE_ACTIONS,
+  ...PAYMASTER_SAFE_ACTIONS,
+  ...CEREMONY_SAFE_ACTIONS,
+  ...MODULE_SAFE_ACTIONS,
+] as const;
 export type ProposeAction = (typeof PROPOSE_ACTIONS)[number];
 
 export function parseProposeAction(value: string | undefined): ProposeAction {
@@ -284,6 +303,10 @@ export function parseProposeAction(value: string | undefined): ProposeAction {
 export function actionTarget(action: ProposeAction): { key: string; env: string; safeKeys: string[] } {
   if ((PAYMASTER_SAFE_ACTIONS as readonly string[]).includes(action)) return { key: RELAY_PAYMASTER, env: 'RELAY_PAYMASTER', safeKeys: ['CofferdamSafe'] };
   if (isAnchorSafeAction(action)) return { key: 'CofferdamHandleAnchor', env: 'HANDLE_ANCHOR', safeKeys: ['CofferdamHandleAnchorSafe', 'CofferdamSafe'] };
+  if ((CEREMONY_SAFE_ACTIONS as readonly string[]).includes(action)) {
+    return { key: 'CofferdamCeremonyAttesterRegistry', env: 'CEREMONY_REGISTRY', safeKeys: ['CofferdamSafe'] };
+  }
+  if ((MODULE_SAFE_ACTIONS as readonly string[]).includes(action)) return { key: 'CofferdamModuleRegistry', env: 'MODULE_REGISTRY', safeKeys: ['CofferdamSafe'] };
   return { key: 'CofferdamIdentityRegistry', env: 'IDENTITY_REGISTRY', safeKeys: ['CofferdamSafe'] };
 }
 
@@ -310,6 +333,7 @@ export interface BuildContext {
 }
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const SAFE_V141_DEV_SIGNER = DEV_KEY_EXCEPTION.signer;
 
 export const RELAY_PAYMASTER_ABI = [
   'function owner() view returns (address)',
@@ -385,6 +409,9 @@ function envAddress(env: NodeJS.ProcessEnv, name: string): string {
 export async function buildSafeCall(ctx: BuildContext): Promise<SafeCall> {
   if ((PAYMASTER_SAFE_ACTIONS as readonly string[]).includes(ctx.action)) return paymasterCall(ctx);
   if (isAnchorSafeAction(ctx.action)) return anchorSafeCall(ctx, ctx.action);
+  if ((CEREMONY_SAFE_ACTIONS as readonly string[]).includes(ctx.action) || (MODULE_SAFE_ACTIONS as readonly string[]).includes(ctx.action)) {
+    return registryListCall(ctx);
+  }
   return identityCall(ctx);
 }
 
@@ -560,6 +587,138 @@ async function anchorSafeCall(ctx: BuildContext, action: AnchorSafeAction): Prom
   return { to: ctx.target, value: 0n, data: iface.encodeFunctionData(call.fn, call.args), describe: call.describe, checks, notes };
 }
 
+export const CEREMONY_REGISTRY_PROPOSE_ABI = [
+  'function owner() view returns (address)',
+  'function pendingOwner() view returns (address)',
+  'function isTrustedAttester(address) view returns (bool)',
+  'function trustedAttesterCount() view returns (uint256)',
+  'function addAttester(address attester)',
+  'function removeAttester(address attester)',
+  'function transferOwnership(address newOwner)',
+  'function acceptOwnership()',
+  'event AttesterAdded(address indexed attester)',
+  'event AttesterRemoved(address indexed attester)',
+];
+export const MODULE_REGISTRY_PROPOSE_ABI = [
+  'function owner() view returns (address)',
+  'function pendingOwner() view returns (address)',
+  'function isAllowedModule(address) view returns (bool)',
+  'function allowModule(address module)',
+  'function disallowModule(address module)',
+  'function transferOwnership(address newOwner)',
+  'function acceptOwnership()',
+];
+
+/** EIP-7702's delegation designator: an EOA that delegated its code is still an EOA. */
+const EIP7702_PREFIX = '0xef0100';
+
+/**
+ * Why `attester` may not be listed by the Safe, or null: an EOA (the CDP
+ * account; a 7702-delegated EOA allowed), never the Safe, one of its owners,
+ * the deployer Ledger or the M2 dev wallet. A Safe signer as attester would
+ * let one hardware wallet co-sign ceremonies with no second signature.
+ */
+export function attesterRefusal(attester: string, o: { safe: string; owners: string[]; deployer?: string; code: string }): string | null {
+  if (same(attester, o.safe)) return 'ATTESTER is the Safe itself';
+  if (o.owners.some((x) => same(x, attester))) return `ATTESTER ${attester} is an owner of the Safe: a Safe signer is never an attester`;
+  if (o.deployer && same(o.deployer, attester)) return `ATTESTER ${attester} is the deployer (the Ledger)`;
+  if (same(attester, SAFE_V141_DEV_SIGNER)) return `ATTESTER ${attester} is the M2 dev wallet`;
+  if (o.code !== '0x' && !o.code.toLowerCase().startsWith(EIP7702_PREFIX)) return `ATTESTER ${attester} is a contract: the attester is an EOA (the CDP account)`;
+  return null;
+}
+
+async function registryListCall(ctx: BuildContext): Promise<SafeCall> {
+  const ceremony = (CEREMONY_SAFE_ACTIONS as readonly string[]).includes(ctx.action);
+  const abi = ceremony ? CEREMONY_REGISTRY_PROPOSE_ABI : MODULE_REGISTRY_PROPOSE_ABI;
+  const name = ceremony ? 'the ceremony attester registry' : 'the module registry';
+  const iface = new ethers.Interface(abi);
+  const r = new ethers.Contract(ctx.target, abi, ctx.provider);
+  const owner: string = await r.owner();
+  const accepting = ctx.action.endsWith('accept-ownership');
+  if (accepting) {
+    const pending: string = await r.pendingOwner();
+    if (!same(pending, ctx.safe)) throw new Error(`${name}'s pending owner is ${pending}, not the Safe ${ctx.safe}`);
+  } else if (!same(owner, ctx.safe)) {
+    throw new Error(`${name} ${ctx.target} is owned by ${owner}, not the Safe ${ctx.safe}`);
+  }
+  const c = (label: string, fn: string, args: unknown[], value: unknown) => callCheck(label, ctx.target, iface, fn, args, 'eq', value);
+  const call = (fn: string, args: unknown[], describe: string, checks: ReadbackCheck[], notes: string[] = []): SafeCall => ({
+    to: ctx.target,
+    value: 0n,
+    data: iface.encodeFunctionData(fn, args),
+    describe,
+    checks,
+    notes,
+  });
+
+  switch (ctx.action) {
+    case 'ceremony-attester-add': {
+      const attester = envAddress(ctx.env, 'ATTESTER');
+      const refusal = attesterRefusal(attester, {
+        safe: ctx.safe,
+        owners: ctx.safeFacts.owners,
+        deployer: ctx.env.LEDGER_ADDRESS?.trim() || undefined,
+        code: await ctx.provider.getCode(attester),
+      });
+      if (refusal) throw new Error(refusal);
+      if (await r.isTrustedAttester(attester)) throw new Error(`${attester} is a trusted attester already`);
+      return call('addAttester', [attester], `addAttester(${attester})`, [c('isTrustedAttester', 'isTrustedAttester', [attester], true)], [
+        'Only after the attester\'s CDP policy passed `setup.mjs simulate` (cdp-setup.md step 5): no CDP account joins a trusted list before',
+        'The attester Worker must sign with this address: check its CEREMONY_CDP_ADDRESS (or its raw key\'s address) before executing',
+      ]);
+    }
+    case 'ceremony-attester-remove': {
+      const attester = envAddress(ctx.env, 'ATTESTER');
+      if (!(await r.isTrustedAttester(attester))) throw new Error(`${attester} is not a trusted attester`);
+      const count: bigint = await r.trustedAttesterCount();
+      // The last attester's removal stops first-High upgrades, Partner and hard recoveries: only when asked.
+      if (count <= 1n && ctx.env.ALLOW_LAST_ATTESTER?.trim() !== '1') {
+        throw new Error(
+          `${attester} is the last trusted attester: removing it stops first-High upgrades, Partner recoveries and hard recoveries until another is added. ` +
+            'In an incident that is the point: rerun with ALLOW_LAST_ATTESTER=1',
+        );
+      }
+      return call(
+        'removeAttester',
+        [attester],
+        `removeAttester(${attester}) (immediate; ${count - 1n} trusted attester(s) left)`,
+        [c('isTrustedAttester', 'isTrustedAttester', [attester], false), c('trustedAttesterCount', 'trustedAttesterCount', [], count - 1n)],
+        count <= 1n ? ['No attester will be left: ceremonies stop until the Safe adds one'] : [],
+      );
+    }
+    case 'module-allow':
+    case 'module-disallow': {
+      const module = envAddress(ctx.env, 'MODULE');
+      const allow = ctx.action === 'module-allow';
+      if (allow && (await ctx.provider.getCode(module)) === '0x') throw new Error(`MODULE ${module} has no code: a module is a deployed contract`);
+      if ((await r.isAllowedModule(module)) === allow) throw new Error(`${module} is ${allow ? 'allowed' : 'not allowed'} already`);
+      return call(
+        allow ? 'allowModule' : 'disallowModule',
+        [module],
+        `${allow ? 'allowModule' : 'disallowModule'}(${module})`,
+        [c('isAllowedModule', 'isAllowedModule', [module], allow)],
+        allow ? [] : ['Accounts that installed this module keep it; the registry only stops new installs'],
+      );
+    }
+    case 'ceremony-transfer-ownership':
+    case 'module-transfer-ownership': {
+      const next = envAddress(ctx.env, 'NEW_SAFE');
+      const refused = await nomineeRefusal(ctx, next);
+      if (refused) throw new Error(refused);
+      const prefix = ceremony ? 'ceremony' : 'module';
+      return call('transferOwnership', [next], `transferOwnership(${next}) of ${name} (two-step: the new Safe accepts)`, [c('pendingOwner', 'pendingOwner', [], next)], [
+        `Then, from the new Safe: SAFE_ACTION=${prefix}-accept-ownership SAFE_ADDRESS=${next}`,
+      ]);
+    }
+    case 'ceremony-accept-ownership':
+    case 'module-accept-ownership':
+      return call('acceptOwnership', [], `acceptOwnership() of ${name} by ${ctx.safe} (from ${owner})`, [c('owner', 'owner', [], ctx.safe)], [
+        `Record ${ctx.safe} as the generation's CofferdamSafe once every contract has moved`,
+      ]);
+  }
+  throw new Error(`Not a registry action: ${ctx.action}`);
+}
+
 /** Which adapter contract is at `address`: the pepper's answers `vkeyHashes()`. */
 async function adapterKind(provider: ethers.Provider, address: string): Promise<AdapterKind> {
   try {
@@ -567,7 +726,7 @@ async function adapterKind(provider: ethers.Provider, address: string): Promise<
     return 'pepper';
   } catch (e) {
     const { code, message } = e as { code?: string; message?: string };
-    if (code === 'CALL_EXCEPTION' || code === 'BAD_DATA' || /execution reverted/i.test(message ?? '')) return 'root-verifier';
+    if (code === 'CALL_EXCEPTION' || code === 'BAD_DATA' || /execution reverted|transaction reverted|selector was not recognized/i.test(message ?? '')) return 'root-verifier';
     throw e;
   }
 }

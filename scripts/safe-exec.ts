@@ -17,7 +17,7 @@ import {
 } from './lib/safe';
 import { zkpCircuitsVersion } from './lib/identity';
 import { outerVerifierPins } from './lib/zkpOuterPins';
-import { CofferdamZKPassportPepperAdapter__factory, ZKPassportEvidenceAdapter__factory, type ZKPassportEvidenceAdapter } from '../typechain-types';
+import { adapterAt, adapterKindOf, deployAdapterCopy, pepperAt, versionLabel } from './lib/adapterCopy';
 import { isAnchorSafeAction } from './lib/handleAnchor';
 import { runAnchorSafeAction } from './lib/handleAnchorExec';
 
@@ -281,38 +281,14 @@ async function main() {
     }
     console.log(`Live adapter ${live} (${ADAPTER_CONTRACT[kind]})`);
     const a = adapterAt(kind, live);
-    const label = (v: string) => [2, 6, 10].map((i) => parseInt(v.slice(i, i + 4), 16)).join('.');
+    const label = versionLabel;
     /** The live pepper adapter's own pins, as the drill's copy takes them. */
     const livePins = async (): Promise<[string, string][]> => {
       const p = pepperAt(live);
       return Promise.all((await p.vkeyHashes()).map(async (h: string): Promise<[string, string]> => [h, await p.outerVerifier(h)]));
     };
-    const deployCopy = async (version: string, helper: string, pins: [string, string][]): Promise<string> => {
-      const common = [await a.ROOT_VERIFIER(), helper, version, await a.scope(), await a.VALIDITY()] as const;
-      const copy =
-        kind === 'pepper'
-          ? await (await ethers.getContractFactory('CofferdamZKPassportPepperAdapter', signer)).deploy(
-              ...common,
-              await a.OPRF_KEY_HASH(),
-              await a.MIN_AGE(),
-              await a.EXPIRY_MARGIN(),
-              pins.map(([h]) => h),
-              pins.map(([, v]) => v),
-            )
-          : await (await ethers.getContractFactory('ZKPassportEvidenceAdapter', signer)).deploy(
-              ...common,
-              await (await ethers.getContractAt('ZKPassportEvidenceAdapter', live)).IDENTIFIER_TYPE(),
-              await a.OPRF_KEY_HASH(),
-              await a.MIN_AGE(),
-              await a.EXPIRY_MARGIN(),
-            );
-      await copy.waitForDeployment();
-      const address = await copy.getAddress();
-      if ((await copy.identifierKind()) !== (await registry.IDENTIFIER_KIND()) || (await copy.scopeId()) !== (await registry.SCOPE_ID())) {
-        throw new Error(`The adapter ${address} reports another kind or scope than the registry`);
-      }
-      return address;
-    };
+    const deployCopy = (version: string, helper: string, pins: [string, string][]): Promise<string> =>
+      deployAdapterCopy({ signer, kind, live, registry: registryAddress, version, helper, pins });
     const delay: bigint = await registry.ADAPTER_DELAY();
     const grace: bigint = await registry.ADAPTER_GRACE();
     const now = async () => BigInt((await ethers.provider.getBlock('latest'))!.timestamp);
@@ -435,36 +411,6 @@ async function main() {
     }
   }
   console.log('Safe nonce now', (await safe.nonce()).toString());
-}
-
-/** The getters both adapter contracts share, the ones a copy is built from. */
-type AdapterCommon = Pick<
-  ZKPassportEvidenceAdapter,
-  'ROOT_VERIFIER' | 'HELPER' | 'VERSION' | 'scope' | 'VALIDITY' | 'OPRF_KEY_HASH' | 'MIN_AGE' | 'EXPIRY_MARGIN'
->;
-
-/** An adapter of `kind` at `address`, as the getters both contracts share. */
-function adapterAt(kind: AdapterKind, address: string): AdapterCommon {
-  return kind === 'pepper' ? pepperAt(address) : ZKPassportEvidenceAdapter__factory.connect(address, ethers.provider);
-}
-
-const pepperAt = (address: string) => CofferdamZKPassportPepperAdapter__factory.connect(address, ethers.provider);
-
-/**
- * Which adapter contract is at `address`: the pepper's answers `vkeyHashes()`,
- * which ZKPassportEvidenceAdapter does not have, so the call reverts (ethers
- * reports CALL_EXCEPTION, Hardhat's provider "execution reverted"). Any other
- * failure, a timeout say, is thrown.
- */
-async function adapterKindOf(address: string): Promise<AdapterKind> {
-  try {
-    await pepperAt(address).vkeyHashes();
-    return 'pepper';
-  } catch (e) {
-    const { code, message } = e as { code?: string; message?: string };
-    if (code === 'CALL_EXCEPTION' || code === 'BAD_DATA' || /execution reverted/i.test(message ?? '')) return 'root-verifier';
-    throw e;
-  }
 }
 
 main().catch((error) => {
