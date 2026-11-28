@@ -6,6 +6,7 @@ import {
   PROPOSE_ACTIONS,
   SAFE_TX_TYPES,
   actionTarget,
+  attesterRefusal,
   packSafeSignatures,
   parseProposeAction,
   proposalNonce,
@@ -41,6 +42,21 @@ describe('safe-propose (scripts/lib/safeProposal.ts)', function () {
     expect(actionTarget('paymaster-pause').key).to.equal('CofferdamRelayPaymaster');
     expect(actionTarget('anchor-lift-freeze')).to.deep.equal({ key: 'CofferdamHandleAnchor', env: 'HANDLE_ANCHOR', safeKeys: ['CofferdamHandleAnchorSafe', 'CofferdamSafe'] });
     expect(actionTarget('set-test-account').key).to.equal('CofferdamIdentityRegistry');
+    expect(actionTarget('ceremony-attester-remove')).to.deep.equal({ key: 'CofferdamCeremonyAttesterRegistry', env: 'CEREMONY_REGISTRY', safeKeys: ['CofferdamSafe'] });
+    expect(actionTarget('module-allow')).to.deep.equal({ key: 'CofferdamModuleRegistry', env: 'MODULE_REGISTRY', safeKeys: ['CofferdamSafe'] });
+    expect(actionTarget('escrow-revoke')).to.deep.equal({ key: 'EscrowFactory', env: 'ESCROW_FACTORY', safeKeys: ['CofferdamSafe'] });
+  });
+
+  it('lists only an EOA attester that is none of the Safe, its owners, the deployer or the dev wallet', function () {
+    const o = { safe: SAFE, owners: facts.owners, deployer: OTHER, code: '0x' };
+    const fresh = Wallet.createRandom().address;
+    expect(attesterRefusal(fresh, o)).to.equal(null);
+    expect(attesterRefusal(fresh, { ...o, code: '0xef0100' + '11'.repeat(20) })).to.equal(null); // an EIP-7702 EOA
+    expect(attesterRefusal(fresh, { ...o, code: '0x6080' })).to.match(/is a contract/);
+    expect(attesterRefusal(SAFE, o)).to.match(/the Safe itself/);
+    expect(attesterRefusal(B.address, o)).to.match(/owner of the Safe/);
+    expect(attesterRefusal(OTHER, o)).to.match(/the deployer/);
+    expect(attesterRefusal(DEV_KEY_EXCEPTION.signer, o)).to.match(/dev wallet/);
   });
 
   it('proposes through a v1.4.1 Safe with threshold 2 or more, the recorded one, never a threshold-1 Safe', function () {

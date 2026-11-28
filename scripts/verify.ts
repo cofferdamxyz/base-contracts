@@ -2,7 +2,8 @@ import { artifacts, ethers, network, run } from 'hardhat';
 import { Etherscan } from '@nomicfoundation/hardhat-verify/etherscan';
 import type { TransactionResponse } from 'ethers';
 import { BASE_MAINNET_CHAIN_ID, chainId as nodeChainId, isLocalFork } from './lib/chain';
-import { readDeployments } from './lib/deployments';
+import * as fs from 'fs';
+import { HANDLES_KEYS, deploymentsPath, readDeployments } from './lib/deployments';
 import { BytecodeMismatchError, constructorArgsHex, createNonce, selectRecorded, verifyPlan } from './lib/verify';
 
 // Basescan verification of a generation's contracts, from the chain itself:
@@ -49,6 +50,12 @@ async function main() {
   if (!known || (await isLocalFork())) throw new Error(`Basescan verifies Base mainnet and Base Sepolia only; ${network.name} is chain ${chainId}${known ? ', a local fork' : ''}`);
   const fileNetwork = process.env.DEPLOYMENTS_NETWORK?.trim() || network.name;
   const file = readDeployments(fileNetwork, chainId) as Record<string, { address?: string; deployer?: string; txHash?: string }>;
+  // The handle anchor's own file is laid over every generation's (readDeployments): a generation's
+  // default run verifies only its own contracts; the anchor only when VERIFY_KEYS names it.
+  if (chainId === BASE_MAINNET_CHAIN_ID && !process.env.VERIFY_KEYS?.trim()) {
+    const own = fs.existsSync(deploymentsPath(fileNetwork, chainId)) ? JSON.parse(fs.readFileSync(deploymentsPath(fileNetwork, chainId), 'utf8')) : {};
+    for (const key of HANDLES_KEYS) if (!own[key]) delete file[key];
+  }
   if (chainId === BASE_SEPOLIA_CHAIN_ID && !process.env.VERIFY_KEYS?.trim()) {
     throw new Error(`On Base Sepolia set VERIFY_KEYS (e.g. CofferdamHandleAnchor): ${fileNetwork}.json mixes contracts of every era`);
   }

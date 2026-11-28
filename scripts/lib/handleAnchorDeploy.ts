@@ -4,10 +4,10 @@
 // and the read-back, the deployments entries and the plane's env lines.
 // Imports nothing from Hardhat, so the tests drive it on the in-process network.
 //
-// Base mainnet is refused outright, a fork of it included: handles are tested
-// on Sepolia only, and the mainnet anchor waits on Cofferdam Inc.'s Ledger and
-// the production Safe (ruling I). Its delays are pinned by
-// `mainnetDelaysRefusal` for the mainnet script that comes then.
+// Base mainnet is refused here, a fork of it included: this is the Sepolia
+// path, with Sepolia's short delays and a Safe of any shape. Chain 8453 goes
+// through ./handleAnchorMainnet.ts instead (the Ledger, the company Safe,
+// 0086's delays), which reuses this file's checks and read-back.
 
 import * as fs from 'fs';
 import { ethers } from 'ethers';
@@ -50,8 +50,8 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export function chainRefusal(chainId: bigint, localDevNode: boolean): string | null {
   if (chainId === BASE_MAINNET_CHAIN_ID) {
     return (
-      'CofferdamHandleAnchor never deploys to Base mainnet (chain 8453) from this script, a fork of it included: handles are tested on Base Sepolia only, ' +
-      "and the mainnet anchor waits on Cofferdam Inc.'s Ledger and the production Safe (ruling I), with a script of its own that pins 0086's delays"
+      "CofferdamHandleAnchor never deploys to Base mainnet (chain 8453) through the Sepolia path, a fork included: Sepolia's delays and a Safe of any shape; " +
+      'chain 8453 goes through the mainnet path (scripts/lib/handleAnchorMainnet.ts: the Ledger, the company Safe, decision 0086\'s delays)'
     );
   }
   if (chainId === BASE_SEPOLIA_CHAIN_ID || localDevNode) return null;
@@ -88,8 +88,8 @@ export function delaysRefusal(d: HandleAnchorDelays): string | null {
 /**
  * Decision 0086's values, the only delays a Base mainnet anchor takes (72 h,
  * 14 d, 365 d, 72 h). The contract enforces the same on chain 8453; the
- * mainnet script, written once the Ledger and the production Safe exist,
- * checks them with this before it spends gas.
+ * mainnet path (./handleAnchorMainnet.ts) checks them with this before it
+ * spends gas.
  */
 export function mainnetDelaysRefusal(d: HandleAnchorDelays): string | null {
   const wrong = (Object.keys(HANDLE_ANCHOR_MAINNET) as (keyof HandleAnchorDelays)[]).filter((k) => d[k] !== HANDLE_ANCHOR_MAINNET[k]);
@@ -252,7 +252,7 @@ export async function deployHandleAnchor(o: {
 
   // Read back at the block that mined it.
   try {
-    await readBack(o.provider, deployed);
+    await readBackAnchor(o.provider, { ...deployed, registrars: [registrar] });
   } catch (e) {
     throw new Error(
       `CofferdamHandleAnchor ${address} is deployed (tx ${receipt.hash}, block ${receipt.blockNumber}) but its read-back failed: ${(e as Error).message}`,
@@ -262,9 +262,16 @@ export async function deployHandleAnchor(o: {
   return deployed;
 }
 
-/** The deployed anchor, read at the block that mined it, against what the deploy asked for. */
-async function readBack(provider: ethers.Provider, d: HandleAnchorDeployment): Promise<void> {
-  const { address, delays, safe, registrar, deployer, chainId } = d;
+/** What a read-back compares a deployed anchor against. */
+export type AnchorPins = Pick<HandleAnchorDeployment, 'chainId' | 'address' | 'blockNumber' | 'deployer' | 'safe' | 'delays'> & { registrars: string[] };
+
+/**
+ * The deployed anchor, read at the block that mined it, against what the
+ * deploy asked for: the four delays, the Safe as owner with no pending owner,
+ * every registrar listed, the deployer not one, and the EIP-712 domain.
+ */
+export async function readBackAnchor(provider: ethers.Provider, d: AnchorPins): Promise<void> {
+  const { address, delays, safe, registrars, deployer, chainId } = d;
   const anchor = new ethers.Contract(address, HANDLE_ANCHOR_DEPLOY_ABI, provider);
   const at = { blockTag: d.blockNumber };
   const expect = (what: string, actual: unknown, wanted: unknown) => {
@@ -278,7 +285,7 @@ async function readBack(provider: ethers.Provider, d: HandleAnchorDeployment): P
   expect('SAFE_DELAY', await anchor.SAFE_DELAY(at), delays.safeDelay);
   expect('owner', await anchor.owner(at), safe);
   expect('pendingOwner', await anchor.pendingOwner(at), ethers.ZeroAddress);
-  expect('isRegistrar(registrar)', await anchor.isRegistrar(registrar, at), true);
+  for (const registrar of registrars) expect(`isRegistrar(${registrar})`, await anchor.isRegistrar(registrar, at), true);
   expect('isRegistrar(deployer)', await anchor.isRegistrar(deployer, at), false);
   const domain = await anchor.eip712Domain(at);
   expect('the EIP-712 name', domain.name, HANDLE_ANCHOR_DOMAIN_NAME);
@@ -293,7 +300,9 @@ async function readBack(provider: ethers.Provider, d: HandleAnchorDeployment): P
  * creation by its hash), and the anchor's Safe under its own key, as
  * safe-exec.ts's `anchor-*` actions read it.
  */
-export function handleAnchorEntries(d: HandleAnchorDeployment): Record<string, Record<string, string | number>> {
+export function handleAnchorEntries(
+  d: Pick<HandleAnchorDeployment, 'address' | 'txHash' | 'blockNumber' | 'deployer' | 'safe'>,
+): Record<string, Record<string, string | number>> {
   return {
     CofferdamHandleAnchor: { address: d.address, txHash: d.txHash, blockNumber: d.blockNumber, deployer: d.deployer },
     CofferdamHandleAnchorSafe: { address: d.safe },
@@ -308,6 +317,6 @@ export function recordHandleAnchor(file: string, d: HandleAnchorDeployment): voi
 }
 
 /** The plane's variables for this anchor (cofferdam-api: the anchor it reads and the block its scans start from). */
-export function planeEnvLines(d: HandleAnchorDeployment): string[] {
+export function planeEnvLines(d: Pick<HandleAnchorDeployment, 'address' | 'blockNumber'>): string[] {
   return [`HANDLE_ANCHOR_ADDRESS=${d.address}`, `HANDLE_ANCHOR_FROM_BLOCK=${d.blockNumber}`];
 }

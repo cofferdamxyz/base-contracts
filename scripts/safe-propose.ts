@@ -3,7 +3,7 @@ import * as path from 'path';
 import { ethers, network } from 'hardhat';
 import { chainId as nodeChainId, isLocalFork, readSafe } from './lib/chain';
 import { readDeployments } from './lib/deployments';
-import { devKeyExceptionRequested } from './lib/devKeyException';
+import { DEV_KEY_EXCEPTION, devKeyExceptionRefusal, devKeyExceptionRequested } from './lib/devKeyException';
 import { productionOwnerRefusal } from './lib/productionSafe';
 import {
   SafeProposal,
@@ -47,10 +47,25 @@ import {
 //                 paymaster-deposit (AMOUNT_WEI, from the Safe's balance),
 //                 paymaster-transfer-ownership (NEW_SAFE), paymaster-cancel-ownership-transfer,
 //                 paymaster-accept-ownership (SAFE_ADDRESS the new Safe)
+//                 CofferdamCeremonyAttesterRegistry's: ceremony-attester-add (ATTESTER: the CDP
+//                 ceremony-attester account, only after its policy passed `setup.mjs simulate`),
+//                 ceremony-attester-remove (ATTESTER; immediate, for an incident; the last one
+//                 only with ALLOW_LAST_ATTESTER=1), ceremony-transfer-ownership (NEW_SAFE),
+//                 ceremony-accept-ownership (SAFE_ADDRESS the new Safe);
+//                 CofferdamModuleRegistry's: module-allow / module-disallow (MODULE),
+//                 module-transfer-ownership (NEW_SAFE), module-accept-ownership
+//                 EscrowFactory's: escrow-authorize / escrow-revoke (CALLER; revoke the Ledger after
+//                 the mainnet deploy), escrow-allow-token / escrow-disallow-token (TOKEN),
+//                 escrow-transfer-ownership (NEW_SAFE; single-step)
 //   SAFE_ADDRESS  default the generation's recorded Safe (CofferdamHandleAnchorSafe, else
 //                 CofferdamSafe, for anchor-*); an acceptance names the new Safe
 //   SAFE_NONCE    default the Safe's current nonce; a later one when proposals are queued
-//   IDENTITY_REGISTRY, HANDLE_ANCHOR, RELAY_PAYMASTER  default the generation's recorded contract
+//   IDENTITY_REGISTRY, HANDLE_ANCHOR, RELAY_PAYMASTER, CEREMONY_REGISTRY, MODULE_REGISTRY, ESCROW_FACTORY
+//                 default the generation's recorded contract
+//
+// A new circuits version's adapter copy is the deployer's transaction, not the
+// Safe's: deploy-adapter-copy.ts deploys and records it, then propose it here
+// (adapter-propose, adapter-activate after the timelock).
 //
 // safe-exec.ts's drills are two transactions each: propose pause then unpause,
 // or adapter-propose then adapter-cancel. On chain 8453 outside the M2
@@ -69,6 +84,12 @@ function pick(name: string, fromEnv: string | undefined, recorded: string | unde
 
 async function main() {
   const action = parseProposeAction(process.env.SAFE_ACTION);
+  // A set MAINNET_DEV_KEY_EXCEPTION relaxes the company-Safe checks: only a valid one (zkp-test-1, GENERATION=zkp-test-1).
+  const exceptionRefused = devKeyExceptionRefusal();
+  if (exceptionRefused) throw new Error(exceptionRefused);
+  if (devKeyExceptionRequested() && (await nodeChainId()) === 8453n && network.name !== DEV_KEY_EXCEPTION.network && !(await isLocalFork())) {
+    throw new Error(`${DEV_KEY_EXCEPTION.env} is for the ${DEV_KEY_EXCEPTION.network} network only, never ${network.name}`);
+  }
   const chainId = await nodeChainId();
   console.log(`Safe proposal ${action} on ${network.name} (chain ${chainId})`);
   const recorded = readDeployments(network.name, chainId);

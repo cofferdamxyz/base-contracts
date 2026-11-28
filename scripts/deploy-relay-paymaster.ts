@@ -2,6 +2,7 @@ import { ethers, network } from 'hardhat';
 import { ENTRYPOINT_V07 } from './lib/accountLayer';
 import { assertMainnetOwner, assertMainnetSigner, chainId as nodeChainId, getDeployer, readSafe } from './lib/chain';
 import { readDeployments, refuseRecordedGeneration, writeDeployments } from './lib/deployments';
+import { relayerAnchorRefusal } from './lib/safeProposal';
 import { DEV_KEY_EXCEPTION, devKeyExceptionRequested, mainnetRegistryOwner } from './lib/devKeyException';
 import { accountCodeFingerprint } from './lib/paymaster';
 import { RELAY_PAYMASTER, relayPaymasterMaxCost, relayPaymasterRelayer, relayerRefusal } from './lib/relayPaymaster';
@@ -59,6 +60,8 @@ async function main() {
 
   if (mainnet) refuseRecordedGeneration(network.name, chainId, [RELAY_PAYMASTER]);
   const recorded = readDeployments(network.name, chainId);
+  const anchorRefusal = await relayerAnchorRefusal(ethers.provider, recorded.CofferdamHandleAnchor?.address, relayer);
+  if (anchorRefusal) throw new Error(anchorRefusal);
   const pick = (name: string, env: string | undefined, file: string | undefined): string => {
     const v = env?.trim();
     if (mainnet && v && file && v.toLowerCase() !== file.toLowerCase()) throw new Error(`${name} ${v} differs from the generation's ${file}`);

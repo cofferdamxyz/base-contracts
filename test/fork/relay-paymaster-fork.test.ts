@@ -8,6 +8,8 @@ import type { Signer } from 'ethers';
 import { SAFE_V141 } from '../../scripts/lib/devKeyException';
 import { HANDLE_ANCHOR_MAINNET } from '../../scripts/lib/handleAnchor';
 import { accountCodeFingerprint } from '../../scripts/lib/paymaster';
+import { deployAdapterCopy } from '../../scripts/lib/adapterCopy';
+import { ZKP_IDENTIFIER_TYPE, ZKP_ROOT_VERIFIER, zkpCircuitsVersion } from '../../scripts/lib/identity';
 import { productionOwnerRefusal } from '../../scripts/lib/productionSafe';
 import { readSafeFacts } from '../../scripts/lib/safeFacts';
 import {
@@ -131,11 +133,13 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
       CofferdamRelayPaymaster: { address: await paymaster.getAddress() },
       CofferdamIdentityRegistry: { address: await registry.getAddress() },
       CofferdamHandleAnchor: { address: await anchor.getAddress() },
+      CofferdamCeremonyAttesterRegistry: { address: await ceremonyRegistry.getAddress() },
+      CofferdamModuleRegistry: { address: await moduleRegistry.getAddress() },
     };
     const entryPoint = new ethers.Contract(ENTRYPOINT_V07, EP_ABI, deployer);
     return {
       deployer, owners, relayer, attacker, newRelayer, spares: [ownerD, ownerE, ownerF], safe, highModule, factory, paymaster, registry, anchor,
-      recorded, entryPoint,
+      ceremonyRegistry, moduleRegistry, recorded, entryPoint,
     };
   }
 
@@ -362,11 +366,133 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
     expect(await c.registry.isTestAccount(c.attacker.address)).to.equal(true);
     // The anchor's immediate removal of a registrar.
     expect(await c.anchor.isRegistrar(c.attacker.address)).to.equal(true);
+    // While it is a registrar, it is never made the relayer.
+    await rejects(proposeAndExecute(c, 'paymaster-set-relayer', { RELAYER_ADDRESS: c.attacker.address }), /registrar of the generation's handle anchor/);
     await proposeAndExecute(c, 'anchor-registrar-remove', { REGISTRAR: c.attacker.address });
     expect(await c.anchor.isRegistrar(c.attacker.address)).to.equal(false);
     // A timelocked add is scheduled, and its execution refused until ready.
+    // Never the relayer, a Safe owner or a contract as registrar, as the anchor's deploy refuses them.
+    await rejects(proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: c.relayer.address }), /the plane's relayer/);
+    await rejects(proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: c.owners[0].address }), /signs for the Safe/);
+    await rejects(proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: await c.paymaster.getAddress() }), /has code/);
     await proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: c.newRelayer.address });
     await rejects(proposeAndExecute(c, 'anchor-registrar-add', { REGISTRAR: c.newRelayer.address }), /revert/i);
+  });
+
+  it("lists and removes the ceremony attester and allows and disallows a module through the same path", async function () {
+    const c = await setup();
+    const attester = c.newRelayer.address;
+    // A Safe signer, the deployer or a contract is never listed.
+    await rejects(proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: c.owners[1].address }), /owner of the Safe/);
+    await rejects(proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: await c.paymaster.getAddress() }), /is a contract/);
+    await rejects(proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: c.deployer.address, LEDGER_ADDRESS: c.deployer.address }), /the deployer/);
+    // Nor another hot key: the relayer, an anchor registrar.
+    await rejects(proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: c.relayer.address }), /the plane's relayer/);
+    await rejects(proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: c.attacker.address }), /registrar of the handle anchor/);
+    await proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: attester });
+    expect(await c.ceremonyRegistry.isTrustedAttester(attester)).to.equal(true);
+    await rejects(proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: attester }), /trusted attester already/);
+    // The last one is removed only when asked: it stops every ceremony.
+    await rejects(proposeAndExecute(c, 'ceremony-attester-remove', { ATTESTER: attester }), /last trusted attester/);
+    const second = ethers.Wallet.createRandom().address;
+    await proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: second });
+    // A removal queued behind the Safe's nonce is refused unless asked: the guard reads today's count.
+    const safeNonce: bigint = await new ethers.Contract(c.safe, SAFE_ABI, ethers.provider).nonce();
+    await rejects(proposeAndExecute(c, 'ceremony-attester-remove', { ATTESTER: attester, SAFE_NONCE: String(safeNonce + 1n) }), /queues this removal/);
+    await proposeAndExecute(c, 'ceremony-attester-remove', { ATTESTER: attester });
+    expect(await c.ceremonyRegistry.isTrustedAttester(attester)).to.equal(false);
+    await proposeAndExecute(c, 'ceremony-attester-remove', { ATTESTER: second, ALLOW_LAST_ATTESTER: '1' });
+    expect(await c.ceremonyRegistry.trustedAttesterCount()).to.equal(0n);
+
+    const module = await (await ethers.getContractFactory('WebAuthnPasskeyAuthority')).deploy();
+    const m = await module.getAddress();
+    await rejects(proposeAndExecute(c, 'module-allow', { MODULE: c.attacker.address }), /no code/);
+    await proposeAndExecute(c, 'module-allow', { MODULE: m });
+    expect(await c.moduleRegistry.isAllowedModule(m)).to.equal(true);
+    await proposeAndExecute(c, 'module-disallow', { MODULE: m });
+    expect(await c.moduleRegistry.isAllowedModule(m)).to.equal(false);
+
+    // Two-step ownership to another 2-of-3 Safe; an EOA nominee is refused before anyone signs.
+    await rejects(proposeAndExecute(c, 'ceremony-transfer-ownership', { NEW_SAFE: c.attacker.address }), /NEW_SAFE/);
+    const next = await createSafe(c.spares.map((s) => s.address), 2, `ceremony-next:${ethers.hexlify(ethers.randomBytes(4))}`);
+    await proposeAndExecute(c, 'module-transfer-ownership', { NEW_SAFE: next });
+    expect(await c.moduleRegistry.pendingOwner()).to.equal(next);
+    await proposeAndExecute(c, 'module-accept-ownership', {}, { safe: next, signers: [c.spares[0], c.spares[2]] });
+    expect(await c.moduleRegistry.owner()).to.equal(next);
+  });
+
+  it("deploys a new circuits version's adapter copy as the deployer, then the 2-of-3 Safe proposes it (deploy-adapter-copy.ts)", async function () {
+    const c = await setup();
+    const root = await ethers.getContractAt('IZKPassportRootVerifier', ZKP_ROOT_VERIFIER);
+    const v22 = zkpCircuitsVersion('0.22.0');
+    const v23 = zkpCircuitsVersion('0.23.0');
+    const live = await (await ethers.getContractFactory('ZKPassportEvidenceAdapter')).deploy(
+      ZKP_ROOT_VERIFIER, await root.getHelper(v22), v22, 'cofferdam-adapter-copy-fork', 3600, ZKP_IDENTIFIER_TYPE.salted, ethers.id('oprf'), 18, 30n * DAY,
+    );
+    const registry = await (await ethers.getContractFactory('CofferdamIdentityRegistry')).deploy(
+      c.safe, await live.identifierKind(), await live.scopeId(), 3n * DAY, 3n * DAY, [await live.getAddress()], true, [],
+    );
+    // The deployer's half: the copy pins 0.23.0 and RootVerifier's helper for it, and nothing else differs.
+    const copy = await deployAdapterCopy({
+      signer: c.deployer, kind: 'root-verifier', live: await live.getAddress(), registry: await registry.getAddress(),
+      version: v23, helper: await root.getHelper(v23), pins: [],
+    });
+    const a = await ethers.getContractAt('ZKPassportEvidenceAdapter', copy);
+    expect(await a.VERSION()).to.equal(v23);
+    expect(await a.identifierKind()).to.equal(await registry.IDENTIFIER_KIND());
+    expect(await a.scopeId()).to.equal(await registry.SCOPE_ID());
+    // A copy for another registry's kind or scope is refused.
+    const stranger = await (await ethers.getContractFactory('CofferdamIdentityRegistry')).deploy(
+      c.safe, ethers.id('another kind'), await live.scopeId(), 3n * DAY, 3n * DAY, [], true, [],
+    );
+    await rejects(
+      deployAdapterCopy({ signer: c.deployer, kind: 'root-verifier', live: await live.getAddress(), registry: await stranger.getAddress(), version: v23, helper: await root.getHelper(v23), pins: [] }),
+      /another kind or scope/,
+    );
+    // The Safe's half, by two of three owners.
+    const ctx = {
+      ...c,
+      registry,
+      recorded: { ...c.recorded, CofferdamIdentityRegistry: { address: await registry.getAddress() }, ZKPassportEvidenceAdapterV0_23_0: { address: copy } },
+    } as unknown as Ctx;
+    await proposeAndExecute(ctx, 'adapter-propose', { ZKP_CIRCUITS_VERSION: '0.23.0' });
+    expect(await registry.adapterReadyAt(copy)).to.not.equal(0n);
+    expect(await registry.isAdapter(copy)).to.equal(false);
+    await proposeAndExecute(ctx, 'adapter-cancel', { ZKP_CIRCUITS_VERSION: '0.23.0' });
+    expect(await registry.adapterReadyAt(copy)).to.equal(0n);
+  });
+
+  it("runs the escrow factory's owner actions through the same path: revoke the Ledger, callers, tokens", async function () {
+    const c = await setup();
+    const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+    const factory = await (await ethers.getContractFactory('EscrowFactory')).deploy([USDC]);
+    await (await factory.transferOwnership(c.safe)).wait(); // deploy-escrow.ts's same-run hand-over
+    const ctx = { ...c, recorded: { ...c.recorded, EscrowFactory: { address: await factory.getAddress() } } } as unknown as Ctx;
+    // The deployer stays authorized after the hand-over: the Safe revokes it.
+    expect(await factory.authorizedCallers(c.deployer.address)).to.equal(true);
+    await proposeAndExecute(ctx, 'escrow-revoke', { CALLER: c.deployer.address });
+    expect(await factory.authorizedCallers(c.deployer.address)).to.equal(false);
+    await rejects(proposeAndExecute(ctx, 'escrow-authorize', { CALLER: c.owners[0].address }), /owner of the Safe/);
+    await proposeAndExecute(ctx, 'escrow-authorize', { CALLER: c.newRelayer.address });
+    expect(await factory.authorizedCallers(c.newRelayer.address)).to.equal(true);
+    await proposeAndExecute(ctx, 'escrow-disallow-token', { TOKEN: USDC });
+    expect(await factory.allowedTokens(USDC)).to.equal(false);
+    await rejects(proposeAndExecute(ctx, 'escrow-allow-token', { TOKEN: c.attacker.address }), /has no code/);
+    await proposeAndExecute(ctx, 'escrow-allow-token', { TOKEN: USDC });
+    expect(await factory.allowedTokens(USDC)).to.equal(true);
+    // Single-step ownership: only to another company-shaped Safe, never an EOA.
+    await rejects(proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: c.attacker.address }), /NEW_SAFE/);
+    // A dev-key exception variable never relaxes the single-step transfer's check.
+    const twoOfTwo = await createSafe([c.spares[0].address, c.spares[1].address], 2, `two:${ethers.hexlify(ethers.randomBytes(4))}`);
+    await rejects(proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: twoOfTwo }), /NEW_SAFE/);
+    await rejects(
+      proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: twoOfTwo, MAINNET_DEV_KEY_EXCEPTION: 'zkp-test-1', GENERATION: 'zkp-test-1' }),
+      /NEW_SAFE/,
+    );
+    // To another company-shaped Safe it goes through, at once.
+    const next = await createSafe(c.spares.map((s) => s.address), 2, `escrow-next:${ethers.hexlify(ethers.randomBytes(4))}`);
+    await proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: next });
+    expect(await factory.owner()).to.equal(next);
   });
 
   it("read-back refuses an execution that is not the proposal's, and an effect that does not hold", async function () {

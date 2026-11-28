@@ -1,64 +1,126 @@
 import { ethers, network } from 'hardhat';
-import { createHmac } from 'crypto';
-import { chainId, refuseMainnet } from './lib/chain';
-import { readDeployments, writeDeployments } from './lib/deployments';
+import type { Signer } from 'ethers';
+import { BASE_MAINNET_CHAIN_ID, assertMainnetSigner, chainId as nodeChainId, getDeployer, refuseMainnet } from './lib/chain';
+import { readDeployments, refuseRecordedGeneration, writeDeployments } from './lib/deployments';
+import {
+  ESCROW_FACTORY,
+  PODS_PBRL_BASE_SEPOLIA,
+  demoRoleKey,
+  escrowFactoryOwner,
+  mainnetEscrowEnvRefusal,
+  mainnetEscrowTokens,
+  mainnetTokenRefusal,
+  offMainnetEscrowEnvRefusal,
+  recordedSafeRefusal,
+} from './lib/escrowFactory';
+import { deployOwnedEscrowFactory } from './lib/escrowFactoryDeploy';
+
+// Deploys EscrowFactory (the private enterprise submodule), whose escrows each
+// take one token from the owner's allowlist (workspace decision 0100,
+// question 7).
+//
+// On Base mainnet (chain 8453, a fork included; decision 0101), through the
+// Ledger only (`--network base`, LEDGER_ADDRESS; `--network baseFork` for the
+// dry run), never under the M2 dev-key exception:
+//
+//   GENERATION      the generation's deployments file, which records the company
+//                   Safe as CofferdamSafe (create-safe.ts first)
+//   REGISTRY_OWNER  required: that Safe, checked on chain before the deploy and
+//                   again before the transfer (assertMainnetOwner)
+//   ESCROW_TOKENS   required, comma-separated: Base USDC
+//                   0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 first, then BRS at
+//                   the address the founder gives, if any
+//
+// The factory's constructor makes the deployer its owner and an authorized
+// caller, and its transferOwnership is single-step: the script transfers it to
+// the Safe right after the deploy, before anything else, and reads owner()
+// back. No mock token, no sample escrow and no demo key there.
+//
+// Off mainnet (Base Sepolia, a local node) it deploys or reuses MockUSDC and
+// BRS (Pods' pBRL on Sepolia). With REGISTRY_OWNER unset the deployer owns the
+// factory and the demo runs as before (the recruiter authorized, a sample
+// escrow, MockUSDC minted). With REGISTRY_OWNER set to another address (the
+// Sepolia rehearsal's throwaway Safe; it must have code) the factory goes to it
+// as on mainnet and the demo is skipped.
 
 /** The address recorded under `name` for this network, if any. */
-async function recorded(networkName: string, name: string): Promise<string | null> {
-  const addr = readDeployments(networkName, await chainId())[name]?.address;
+function recorded(networkName: string, chainId: bigint, name: string): string | null {
+  const addr = readDeployments(networkName, chainId)[name]?.address;
   return typeof addr === 'string' && /^0x[0-9a-fA-F]{40}$/.test(addr) ? addr : null;
 }
 
-/**
- * BRS on Base Sepolia is Pods' test token pBRL (18 decimals; mainnet BRS has
- * 6). Nobody but Pods' staging sandbox mints it (workspace
- * docs/runbooks/pods-pix-ramp.md, `scripts/pods/sandbox.mjs mint`).
- */
-const PODS_PBRL_BASE_SEPOLIA = '0x9762f60740142cF11C0F32C6e24cd3e86016C0f2';
-
-// Mirror of LocalChainDemo's deriveDeterministicPk — same salt + algorithm
-// so the deployed escrow's policy matches the demo's wallets.
-function deriveDeterministicPk(mockUserId: string): string {
-  const salt = 'cofferdam-local-privatekey-v1';
-  const sig = createHmac('sha256', salt).update(mockUserId).digest();
-  return '0x' + sig.toString('hex');
+async function main() {
+  const chainId = await nodeChainId();
+  if (chainId === BASE_MAINNET_CHAIN_ID) return deployOnMainnet(chainId);
+  return deployOffMainnet(chainId);
 }
 
-async function main() {
+/** Chain 8453: the Ledger deploys, the company Safe owns, the tokens are explicit. */
+async function deployOnMainnet(chainId: bigint) {
+  const refusal = mainnetEscrowEnvRefusal();
+  if (refusal) throw new Error(refusal);
+  const deployer = await getDeployer();
+  console.log(`Deploying ${ESCROW_FACTORY} on ${network.name} (chain ${chainId}) from ${deployer.address}`);
+  await assertMainnetSigner(deployer.address);
+
+  const owner = escrowFactoryOwner(process.env, { mainnet: true, deployer: deployer.address });
+  const recordedSafe = readDeployments(network.name, chainId).CofferdamSafe?.address;
+  const safeProblem = recordedSafeRefusal(owner, recordedSafe);
+  if (safeProblem) throw new Error(safeProblem);
+  refuseRecordedGeneration(network.name, chainId, [ESCROW_FACTORY]);
+
+  const tokens = mainnetEscrowTokens(process.env.ESCROW_TOKENS);
+  const ERC20 = ['function decimals() view returns (uint8)', 'function symbol() view returns (string)'];
+  for (const t of tokens) {
+    const code = await ethers.provider.getCode(t);
+    const c = new ethers.Contract(t, ERC20, ethers.provider);
+    const decimals = code === '0x' ? undefined : await c.decimals().then(Number, () => undefined);
+    const symbol = code === '0x' ? undefined : await c.symbol().then(String, () => undefined);
+    const problem = mainnetTokenRefusal(t, { code, decimals, symbol });
+    if (problem) throw new Error(problem);
+    console.log(`  token ${t}: ${symbol ?? '?'}, ${decimals} decimals`);
+  }
+
+  const result = await deployOwnedEscrowFactory({ deployer, owner, tokens, recordedSafe });
+  console.log('Wrote', writeDeployments(network.name, chainId, { [ESCROW_FACTORY]: result.factory }));
+  if (result.deployerAuthorized) {
+    console.log(
+      `Note: the deployer ${deployer.address} is still an authorized caller (the constructor's); only the Safe can revoke it (revoke(${deployer.address})).`,
+    );
+  }
+  console.log('Next: the Safe authorizes the plane\'s escrow creator (authorize) and the escrows launch later (decision 0080 P10).');
+}
+
+/** Base Sepolia or a local node: MockUSDC and BRS, and the demo when the deployer keeps the factory. */
+async function deployOffMainnet(chainId: bigint) {
   // A mintable mock token and demo keys derived from public strings: never on
   // Base mainnet, a fork of it included (decision 0080).
   await refuseMainnet('deploy-escrow.ts (MockUSDC and demo wallets)');
+  const refusal = offMainnetEscrowEnvRefusal();
+  if (refusal) throw new Error(refusal);
   console.log('=== Deploy EscrowFactory (USDC + BRS allowed) + Sample SpotEscrow (MockUSDC reused unless NEW_MOCK_USDC=1) ===\n');
 
-  const [deployer] = await ethers.getSigners();
+  const deployer = await getDeployer();
+  await assertMainnetSigner(deployer.address);
   console.log('Network:', network.name);
   console.log('Deployer:', deployer.address);
-
-  // The demo derives each role's wallet from a per-network mockUserId
-  // (LocalChainDemo buildConfig): `local-*` on the local-chain target and
-  // `sepolia-*` on the testnet target. Match that here so the sample escrow's
-  // policy + the recruiter authorization line up with the wallets the demo
-  // will actually sign in as.
+  const owner = escrowFactoryOwner(process.env, { mainnet: false, deployer: deployer.address });
+  const demo = owner.toLowerCase() === deployer.address.toLowerCase();
+  if (!demo) {
+    // Checked again before the deploy and the transfer (deployOwnedEscrowFactory); here so nothing is deployed for a wrong owner.
+    if ((await ethers.provider.getCode(owner)) === '0x') {
+      throw new Error(`REGISTRY_OWNER ${owner} has no code on this chain: the factory's single-step transfer goes to a Safe, never an EOA`);
+    }
+    console.log(`Owner: ${owner} (REGISTRY_OWNER; the factory is transferred to it at once, and the demo is skipped)`);
+  }
   const isTestnet = network.name === 'baseSepolia';
-  const funderId = isTestnet ? 'sepolia-finance-1' : 'local-finance-1';
-  const recruiterId = isTestnet ? 'sepolia-recruiter-1' : 'local-recruiter-1';
-  const envPrefix = isTestnet ? 'VITE_TESTNET' : 'VITE_LOCAL';
-
-  // Compute the demo's deterministic wallet addresses
-  const funderPk = deriveDeterministicPk(funderId);
-  const funderWallet = new ethers.Wallet(funderPk, deployer.provider);
-  console.log('Demo funder wallet:', funderWallet.address);
-
-  const witnessPk = deriveDeterministicPk(recruiterId);
-  const witnessWallet = new ethers.Wallet(witnessPk, deployer.provider);
-  console.log('Demo witness (HR) wallet:', witnessWallet.address);
 
   // 1. MockUSDC. Reuse the recorded token: a new one would strand every test
   //    balance and break the app, the plane's activity routes and the CDP
   //    webhook, which all pin this address (workspace decision 0032). Set
   //    NEW_MOCK_USDC=1 only for a deliberate token reset.
-  const USDC = await ethers.getContractFactory('USDC');
-  const recordedUsdc = process.env.NEW_MOCK_USDC === '1' ? null : await recorded(network.name, 'MockUSDC');
+  const USDC = await ethers.getContractFactory('USDC', deployer);
+  const recordedUsdc = process.env.NEW_MOCK_USDC === '1' ? null : recorded(network.name, chainId, 'MockUSDC');
   let usdc;
   if (recordedUsdc) {
     usdc = USDC.attach(recordedUsdc) as Awaited<ReturnType<typeof USDC.deploy>>;
@@ -79,12 +141,12 @@ async function main() {
     if ((await ethers.provider.getCode(brsAddr)) === '0x') throw new Error(`No pBRL contract at ${brsAddr} on this network`);
     console.log('BRS (Pods pBRL):', brsAddr);
   } else {
-    const recordedBrs = await recorded(network.name, 'BRS');
+    const recordedBrs = recorded(network.name, chainId, 'BRS');
     if (recordedBrs && (await ethers.provider.getCode(recordedBrs)) !== '0x') {
       brsAddr = recordedBrs;
       console.log('BRS (local MockToken, reused):', brsAddr);
     } else {
-      const Token = await ethers.getContractFactory('MockToken');
+      const Token = await ethers.getContractFactory('MockToken', deployer);
       const brs = await Token.deploy('pods BRL Testnet (local)', 'pBRL', 18);
       await brs.waitForDeployment();
       brsAddr = await brs.getAddress();
@@ -94,15 +156,74 @@ async function main() {
 
   // 2. EscrowFactory, allowing USDC and BRS (workspace decision 0100,
   //    question 7). The owner changes the allowlist later (allowToken /
-  //    disallowToken); on mainnet the owner is the Cofferdam Safe.
-  const Factory = await ethers.getContractFactory('EscrowFactory');
-  const factory = await Factory.deploy([usdcAddr, brsAddr]);
-  await factory.waitForDeployment();
-  const factoryAddr = await factory.getAddress();
+  //    disallowToken). Handed to REGISTRY_OWNER at once when it is set.
+  const { factory: factoryAddr } = await deployOwnedEscrowFactory({ deployer, owner, tokens: [usdcAddr, brsAddr] });
+
+  let escrowAddr = '';
+  if (demo) {
+    escrowAddr = await runDemo(chainId, deployer, factoryAddr, usdcAddr, isTestnet);
+  } else {
+    console.log('Demo skipped: the factory is owned by', owner);
+    const stale = recorded(network.name, chainId, 'CofferdamSpotEscrow');
+    if (stale) console.log(`Note: the file still records CofferdamSpotEscrow ${stale}, the sample escrow of an earlier factory, not of this one.`);
+  }
+
+  // 5. Persist addresses to deployments/<network>.json (merge with any
+  //    existing entries written by deploy-all.ts / deploy-self.ts).
+  const registryPath = writeDeployments(network.name, chainId, {
+    MockUSDC: usdcAddr,
+    BRS: brsAddr,
+    EscrowFactory: factoryAddr,
+    CofferdamSpotEscrow: escrowAddr,
+  });
+  console.log('Wrote', registryPath);
+
+  console.log('\n=== Summary ===');
+  console.log('MockUSDC:', usdcAddr);
+  console.log('BRS:', brsAddr);
   console.log('EscrowFactory:', factoryAddr);
+  if (demo) {
+    const envPrefix = isTestnet ? 'VITE_TESTNET' : 'VITE_LOCAL';
+    console.log('CofferdamSpotEscrow:', escrowAddr);
+    console.log(`\nPaste these into the example's .env.local:`);
+    console.log(`${envPrefix}_ESCROW_ADDRESS=${escrowAddr}`);
+    console.log(`${envPrefix}_FACTORY_ADDRESS=${factoryAddr}`);
+    console.log(`${envPrefix}_TOKEN_ADDRESS=${usdcAddr}`);
+  }
+}
+
+/**
+ * The demo, off mainnet only and only while the deployer owns the factory: the
+ * recruiter authorized, one sample spot escrow, MockUSDC minted. Returns the
+ * sample escrow's address.
+ */
+async function runDemo(
+  chainId: bigint,
+  deployer: Signer,
+  factoryAddr: string,
+  usdcAddr: string,
+  isTestnet: boolean,
+): Promise<string> {
+  await refuseMainnet('The escrow demo (keys derived from public strings)');
+  const deployerAddr = await deployer.getAddress();
+
+  // The demo derives each role's wallet from a per-network mockUserId
+  // (LocalChainDemo buildConfig): `local-*` on the local-chain target and
+  // `sepolia-*` on the testnet target. Match that here so the sample escrow's
+  // policy + the recruiter authorization line up with the wallets the demo
+  // will actually sign in as.
+  const funderId = isTestnet ? 'sepolia-finance-1' : 'local-finance-1';
+  const recruiterId = isTestnet ? 'sepolia-recruiter-1' : 'local-recruiter-1';
+  const funderWallet = new ethers.Wallet(demoRoleKey(funderId, chainId));
+  console.log('Demo funder wallet:', funderWallet.address);
+  const witnessWallet = new ethers.Wallet(demoRoleKey(recruiterId, chainId));
+  console.log('Demo witness (HR) wallet:', witnessWallet.address);
+
+  const factory = await ethers.getContractAt(ESCROW_FACTORY, factoryAddr, deployer);
+  const usdc = await ethers.getContractAt('USDC', usdcAddr, deployer);
 
   // Authorize the recruiter (HR) wallet so it can create escrows from the demo
-  await factory.authorize(witnessWallet.address);
+  await (await factory.authorize(witnessWallet.address)).wait();
   console.log('Authorized recruiter (HR) wallet to create escrows');
 
   // 3. Create a sample spot escrow via CREATE2.
@@ -125,7 +246,7 @@ async function main() {
     checkInTimeout: 3600,
     checkOutTimeout: 120,
     witness: witnessWallet.address,
-    arbiter: deployer.address,
+    arbiter: deployerAddr,
     killFeeBps: 1000,
     amount: 1_000_000n, // 1 USDC (6 decimals; the sample escrow is in USDC) — fund() must match; equals the testnet demo amount
     termsHash: ethers.id('cofferdam-spot-demo-terms-v1'), // pointer to off-chain agreed terms
@@ -159,28 +280,9 @@ async function main() {
   console.log('Minted 1,000,000 USDC to demo funder');
 
   // Also mint to deployer for convenience
-  await usdc.mint(deployer.address, ethers.parseUnits('1000000', 6));
+  await usdc.mint(deployerAddr, ethers.parseUnits('1000000', 6));
   console.log('Minted 1,000,000 USDC to deployer');
-
-  // 5. Persist addresses to deployments/<network>.json (merge with any
-  //    existing entries written by deploy-all.ts / deploy-self.ts).
-  const registryPath = writeDeployments(network.name, await chainId(), {
-    MockUSDC: usdcAddr,
-    BRS: brsAddr,
-    EscrowFactory: factoryAddr,
-    CofferdamSpotEscrow: escrowAddr,
-  });
-  console.log('Wrote', registryPath);
-
-  console.log('\n=== Summary ===');
-  console.log('MockUSDC:', usdcAddr);
-  console.log('BRS:', brsAddr);
-  console.log('EscrowFactory:', factoryAddr);
-  console.log('CofferdamSpotEscrow:', escrowAddr);
-  console.log(`\nPaste these into the example's .env.local:`);
-  console.log(`${envPrefix}_ESCROW_ADDRESS=${escrowAddr}`);
-  console.log(`${envPrefix}_FACTORY_ADDRESS=${factoryAddr}`);
-  console.log(`${envPrefix}_TOKEN_ADDRESS=${usdcAddr}`);
+  return escrowAddr;
 }
 
 main().catch((error) => {
