@@ -252,6 +252,23 @@ describe('CofferdamSpotEscrow — selfWitnessed (consumer hirer-as-witness)', ()
     ).to.be.revertedWith('Witness cannot be funder');
   });
 
+  it('never awards the arbiter as the worker, so the arbiter cannot rule a dispute to itself', async () => {
+    const ctx = await deployFixture();
+    const escrow = await deployEscrow(ctx);
+    await fundEscrow(ctx, escrow);
+
+    // Awarded, the arbiter could raise a dispute as the worker and then
+    // resolveDispute(fundedAmount) to itself: a judge in its own case.
+    await expect(
+      escrow.connect(ctx.recruiter).awardWorker(ctx.arbiter.address)
+    ).to.be.revertedWith('Worker cannot be arbiter');
+    expect(await escrow.awardedWorker()).to.equal(ethers.ZeroAddress);
+
+    // Any other address is still awarded as before.
+    await (await escrow.connect(ctx.recruiter).awardWorker(ctx.worker.address)).wait();
+    expect(await escrow.awardedWorker()).to.equal(ctx.worker.address);
+  });
+
   it('does not let a self-witnessed hirer become their own worker', async () => {
     const ctx = await deployFixture();
     const escrow = await deployConsumer(ctx);
