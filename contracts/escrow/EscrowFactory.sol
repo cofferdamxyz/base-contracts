@@ -10,9 +10,14 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 ///         deterministic addresses so escrow addresses can be computed
 ///         before deployment.
 ///
-/// Access control: the owner (deployer) can authorize callers (e.g.
-/// Cofferdam backend, recruiter multisig) via `authorize`. Only authorized
-/// callers can create escrows. For local dev the deployer is auto-authorized.
+/// Access control: the owner, named in the constructor (the company Safe on
+/// mainnet, from the first block; workspace decision 0101), authorizes callers
+/// (e.g. Cofferdam backend, recruiter multisig) via `authorize`. Only
+/// authorized callers can create escrows. The deployer gets no role: the
+/// constructor's `_initialCallers` are the only callers at deploy (a local
+/// demo passes the deployer itself). Ownership moves in two steps: the owner
+/// nominates (`transferOwnership`), the nominee accepts (`acceptOwnership`),
+/// so a mistyped address never takes the factory.
 ///
 /// Currency (workspace decision 0100, question 7, ruled 2026-11-26): every
 /// escrow names its token at creation, and the token is immutable in that
@@ -24,6 +29,8 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 /// and BRS (pBRL on Base Sepolia).
 contract EscrowFactory {
     address public owner;
+    /// @notice The owner's nominee, who becomes the owner by `acceptOwnership`; zero when none.
+    address public pendingOwner;
 
     mapping(address => bool) public authorizedCallers;
     /// @notice Tokens new escrows may be created in.
@@ -50,6 +57,7 @@ contract EscrowFactory {
     ///         indexer can scale the amounts of every escrow created in it.
     event TokenAllowed(address indexed token, uint8 decimals, address indexed allowedBy);
     event TokenDisallowed(address indexed token, address indexed disallowedBy);
+    event OwnershipTransferStarted(address indexed previousOwner, address indexed newOwner);
     event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
 
     modifier onlyOwner() {
@@ -67,12 +75,18 @@ contract EscrowFactory {
         _;
     }
 
+    /// @param _initialOwner The owner from the first block (the company Safe on mainnet); never zero.
+    /// @param _initialCallers The callers authorized at deploy; the deployer only if listed.
     /// @param _tokens The tokens allowed from the start (USDC first).
-    constructor(address[] memory _tokens) {
-        owner = msg.sender;
-        emit OwnershipTransferred(address(0), msg.sender);
-        authorizedCallers[msg.sender] = true;
-        emit CallerAuthorized(msg.sender, msg.sender);
+    constructor(address _initialOwner, address[] memory _initialCallers, address[] memory _tokens) {
+        require(_initialOwner != address(0), "Zero address");
+        owner = _initialOwner;
+        emit OwnershipTransferred(address(0), _initialOwner);
+        for (uint256 i = 0; i < _initialCallers.length; i++) {
+            require(_initialCallers[i] != address(0), "Zero address");
+            authorizedCallers[_initialCallers[i]] = true;
+            emit CallerAuthorized(_initialCallers[i], msg.sender);
+        }
         for (uint256 i = 0; i < _tokens.length; i++) {
             _allowToken(_tokens[i]);
         }
@@ -111,10 +125,20 @@ contract EscrowFactory {
         emit CallerRevoked(_caller, msg.sender);
     }
 
+    /// @notice First step of an ownership move: nominate `_newOwner`, who
+    ///         accepts with `acceptOwnership`. Zero withdraws a nomination.
     function transferOwnership(address _newOwner) external onlyOwner {
-        require(_newOwner != address(0), "Zero address");
-        emit OwnershipTransferred(owner, _newOwner);
-        owner = _newOwner;
+        pendingOwner = _newOwner;
+        emit OwnershipTransferStarted(owner, _newOwner);
+    }
+
+    /// @notice Second step: the nominee takes ownership.
+    function acceptOwnership() external {
+        require(msg.sender == pendingOwner, "Not pending owner");
+        address previous = owner;
+        owner = msg.sender;
+        pendingOwner = address(0);
+        emit OwnershipTransferred(previous, msg.sender);
     }
 
     // ── Spot Escrow ─────────────────────────────────────────────────────

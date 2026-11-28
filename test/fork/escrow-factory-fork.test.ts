@@ -73,7 +73,7 @@ describe('EscrowFactory handed to a 2-of-3 Safe on a fork of Base mainnet (chain
     return (await s.execTransaction(to, 0, data, 0, 0, 0, 0, ethers.ZeroAddress, ethers.ZeroAddress, signatures)).wait();
   }
 
-  it('deploys the factory, transfers it to the company Safe in the same run and reads owner() back', async function () {
+  it('deploys the factory owned by the company Safe from its first block, the Ledger with no role, and reads it back', async function () {
     const [deployer, ownerB, ownerC, outsider, creator] = await ethers.getSigners();
     const safe = await createSafe([deployer.address, ownerB.address, ownerC.address], 2);
     const tokens = mainnetEscrowTokens(BASE_MAINNET_USDC);
@@ -84,25 +84,23 @@ describe('EscrowFactory handed to a 2-of-3 Safe on a fork of Base mainnet (chain
 
     const result = await deployOwnedEscrowFactory({ deployer, owner: safe, tokens, recordedSafe: safe, log: () => {} });
     expect(result.owner).to.equal(safe);
-    expect(result.transferTx).to.match(/^0x[0-9a-f]{64}$/);
     const factory = await ethers.getContractAt('EscrowFactory', result.factory);
     expect(await factory.owner()).to.equal(safe);
+    expect(await factory.pendingOwner()).to.equal(ethers.ZeroAddress);
     expect(await factory.allowedTokens(BASE_MAINNET_USDC)).to.equal(true);
-    // The constructor's authorization of the deployer survives the transfer.
-    expect(result.deployerAuthorized).to.equal(true);
-    expect(await factory.authorizedCallers(deployer.address)).to.equal(true);
+    // The deployer (the Ledger) gets no role: no caller is listed on chain 8453.
+    expect(result.deployerAuthorized).to.equal(false);
+    expect(await factory.authorizedCallers(deployer.address)).to.equal(false);
+    await rejects(deployOwnedEscrowFactory({ deployer, owner: safe, tokens, callers: [creator.address], recordedSafe: safe, log: () => {} }), /no caller/);
 
     // The deployer (one of the Safe's owners) no longer administers it alone.
     await rejects((factory.connect(deployer) as typeof factory).transferOwnership(deployer.address), /Only owner/);
     await rejects((factory.connect(deployer) as typeof factory).authorize(outsider.address), /Only owner/);
 
-    // One owner's approval does not execute; two do: the plane's creator
-    // authorized and the deployer revoked, each by the Safe.
+    // One owner's approval does not execute; two do: the plane's creator authorized by the Safe.
     await rejects(safeExec(safe, result.factory, factory.interface.encodeFunctionData('authorize', [creator.address]), [ownerB], outsider), /GS0/);
     await safeExec(safe, result.factory, factory.interface.encodeFunctionData('authorize', [creator.address]), [ownerB, deployer], outsider);
     expect(await factory.authorizedCallers(creator.address)).to.equal(true);
-    await safeExec(safe, result.factory, factory.interface.encodeFunctionData('revoke', [deployer.address]), [ownerC, ownerB], outsider);
-    expect(await factory.authorizedCallers(deployer.address)).to.equal(false);
     expect(await factory.owner()).to.equal(safe);
   });
 

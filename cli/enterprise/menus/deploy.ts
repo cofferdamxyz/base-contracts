@@ -72,7 +72,8 @@ export async function deployMenu(rpcUrl: string, wallet: PrefundedWallet): Promi
 
   // ── 4. Deploy EscrowFactory ──────────────────────────────────────────
   printHeader('Step 4: Deploy EscrowFactory');
-  const escrowFactory = await deployContract(signer, 'escrow/EscrowFactory', [usdcAddress]); // the token allowlist: USDC only on Anvil
+  // Owner and one caller: the CLI's wallet, on Anvil only; the token allowlist: USDC only.
+  const escrowFactory = await deployContract(signer, 'escrow/EscrowFactory', signer.address, [signer.address], [usdcAddress]);
   const escrowFactoryAddr = await escrowFactory.getAddress();
   printKV('EscrowFactory', escrowFactoryAddr);
 

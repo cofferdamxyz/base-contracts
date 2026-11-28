@@ -104,6 +104,7 @@ export declare namespace CofferdamSpotEscrow {
 export interface EscrowFactoryInterface extends Interface {
   getFunction(
     nameOrSignature:
+      | "acceptOwnership"
       | "allowToken"
       | "allowedTokens"
       | "authorize"
@@ -112,6 +113,7 @@ export interface EscrowFactoryInterface extends Interface {
       | "createSpotEscrow"
       | "disallowToken"
       | "owner"
+      | "pendingOwner"
       | "predictSpotEscrowAddress"
       | "revoke"
       | "transferOwnership"
@@ -121,6 +123,7 @@ export interface EscrowFactoryInterface extends Interface {
     nameOrSignatureOrTopic:
       | "CallerAuthorized"
       | "CallerRevoked"
+      | "OwnershipTransferStarted"
       | "OwnershipTransferred"
       | "PayrollEscrowCreated"
       | "SpotEscrowCreated"
@@ -128,6 +131,10 @@ export interface EscrowFactoryInterface extends Interface {
       | "TokenDisallowed"
   ): EventFragment;
 
+  encodeFunctionData(
+    functionFragment: "acceptOwnership",
+    values?: undefined
+  ): string;
   encodeFunctionData(
     functionFragment: "allowToken",
     values: [AddressLike]
@@ -164,6 +171,10 @@ export interface EscrowFactoryInterface extends Interface {
   ): string;
   encodeFunctionData(functionFragment: "owner", values?: undefined): string;
   encodeFunctionData(
+    functionFragment: "pendingOwner",
+    values?: undefined
+  ): string;
+  encodeFunctionData(
     functionFragment: "predictSpotEscrowAddress",
     values: [AddressLike, CofferdamSpotEscrow.SpotEscrowPolicyStruct, BytesLike]
   ): string;
@@ -173,6 +184,10 @@ export interface EscrowFactoryInterface extends Interface {
     values: [AddressLike]
   ): string;
 
+  decodeFunctionResult(
+    functionFragment: "acceptOwnership",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(functionFragment: "allowToken", data: BytesLike): Result;
   decodeFunctionResult(
     functionFragment: "allowedTokens",
@@ -196,6 +211,10 @@ export interface EscrowFactoryInterface extends Interface {
     data: BytesLike
   ): Result;
   decodeFunctionResult(functionFragment: "owner", data: BytesLike): Result;
+  decodeFunctionResult(
+    functionFragment: "pendingOwner",
+    data: BytesLike
+  ): Result;
   decodeFunctionResult(
     functionFragment: "predictSpotEscrowAddress",
     data: BytesLike
@@ -226,6 +245,19 @@ export namespace CallerRevokedEvent {
   export interface OutputObject {
     caller: string;
     revokedBy: string;
+  }
+  export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
+  export type Filter = TypedDeferredTopicFilter<Event>;
+  export type Log = TypedEventLog<Event>;
+  export type LogDescription = TypedLogDescription<Event>;
+}
+
+export namespace OwnershipTransferStartedEvent {
+  export type InputTuple = [previousOwner: AddressLike, newOwner: AddressLike];
+  export type OutputTuple = [previousOwner: string, newOwner: string];
+  export interface OutputObject {
+    previousOwner: string;
+    newOwner: string;
   }
   export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>;
   export type Filter = TypedDeferredTopicFilter<Event>;
@@ -383,6 +415,8 @@ export interface EscrowFactory extends BaseContract {
     event?: TCEvent
   ): Promise<this>;
 
+  acceptOwnership: TypedContractMethod<[], [void], "nonpayable">;
+
   allowToken: TypedContractMethod<[_token: AddressLike], [void], "nonpayable">;
 
   allowedTokens: TypedContractMethod<[arg0: AddressLike], [boolean], "view">;
@@ -425,6 +459,8 @@ export interface EscrowFactory extends BaseContract {
 
   owner: TypedContractMethod<[], [string], "view">;
 
+  pendingOwner: TypedContractMethod<[], [string], "view">;
+
   predictSpotEscrowAddress: TypedContractMethod<
     [
       _token: AddressLike,
@@ -447,6 +483,9 @@ export interface EscrowFactory extends BaseContract {
     key: string | FunctionFragment
   ): T;
 
+  getFunction(
+    nameOrSignature: "acceptOwnership"
+  ): TypedContractMethod<[], [void], "nonpayable">;
   getFunction(
     nameOrSignature: "allowToken"
   ): TypedContractMethod<[_token: AddressLike], [void], "nonpayable">;
@@ -490,6 +529,9 @@ export interface EscrowFactory extends BaseContract {
     nameOrSignature: "owner"
   ): TypedContractMethod<[], [string], "view">;
   getFunction(
+    nameOrSignature: "pendingOwner"
+  ): TypedContractMethod<[], [string], "view">;
+  getFunction(
     nameOrSignature: "predictSpotEscrowAddress"
   ): TypedContractMethod<
     [
@@ -520,6 +562,13 @@ export interface EscrowFactory extends BaseContract {
     CallerRevokedEvent.InputTuple,
     CallerRevokedEvent.OutputTuple,
     CallerRevokedEvent.OutputObject
+  >;
+  getEvent(
+    key: "OwnershipTransferStarted"
+  ): TypedContractEvent<
+    OwnershipTransferStartedEvent.InputTuple,
+    OwnershipTransferStartedEvent.OutputTuple,
+    OwnershipTransferStartedEvent.OutputObject
   >;
   getEvent(
     key: "OwnershipTransferred"
@@ -578,6 +627,17 @@ export interface EscrowFactory extends BaseContract {
       CallerRevokedEvent.InputTuple,
       CallerRevokedEvent.OutputTuple,
       CallerRevokedEvent.OutputObject
+    >;
+
+    "OwnershipTransferStarted(address,address)": TypedContractEvent<
+      OwnershipTransferStartedEvent.InputTuple,
+      OwnershipTransferStartedEvent.OutputTuple,
+      OwnershipTransferStartedEvent.OutputObject
+    >;
+    OwnershipTransferStarted: TypedContractEvent<
+      OwnershipTransferStartedEvent.InputTuple,
+      OwnershipTransferStartedEvent.OutputTuple,
+      OwnershipTransferStartedEvent.OutputObject
     >;
 
     "OwnershipTransferred(address,address)": TypedContractEvent<

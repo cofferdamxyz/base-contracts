@@ -25,23 +25,25 @@ import { deployOwnedEscrowFactory } from './lib/escrowFactoryDeploy';
 //
 //   GENERATION      the generation's deployments file, which records the company
 //                   Safe as CofferdamSafe (create-safe.ts first)
-//   REGISTRY_OWNER  required: that Safe, checked on chain before the deploy and
-//                   again before the transfer (assertMainnetOwner)
+//   REGISTRY_OWNER  required: that Safe, checked on chain before the deploy
+//                   (assertMainnetOwner)
 //   ESCROW_TOKENS   required, comma-separated: Base USDC
 //                   0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 first, then BRS at
 //                   the address the founder gives, if any
 //
-// The factory's constructor makes the deployer its owner and an authorized
-// caller, and its transferOwnership is single-step: the script transfers it to
-// the Safe right after the deploy, before anything else, and reads owner()
-// back. No mock token, no sample escrow and no demo key there.
+// The factory takes its owner and first callers in the constructor (decision
+// 0101): the Safe owns it from its first block, no caller is listed, and the
+// Ledger gets no role; ownership later moves in two steps. owner(),
+// pendingOwner(), the tokens and the callers are read back. No mock token, no
+// sample escrow and no demo key there.
 //
 // Off mainnet (Base Sepolia, a local node) it deploys or reuses MockUSDC and
 // BRS (Pods' pBRL on Sepolia). With REGISTRY_OWNER unset the deployer owns the
 // factory and the demo runs as before (the recruiter authorized, a sample
-// escrow, MockUSDC minted). With REGISTRY_OWNER set to another address (the
-// Sepolia rehearsal's throwaway Safe; it must have code) the factory goes to it
-// as on mainnet and the demo is skipped.
+// escrow, MockUSDC minted; the deployer is the constructor's one caller). With
+// REGISTRY_OWNER set to another address (the Sepolia rehearsal's throwaway
+// Safe; it must have code) the Safe owns it from its first block, as on
+// mainnet, and the demo is skipped.
 
 /** The address recorded under `name` for this network, if any. */
 function recorded(networkName: string, chainId: bigint, name: string): string | null {
@@ -83,11 +85,6 @@ async function deployOnMainnet(chainId: bigint) {
 
   const result = await deployOwnedEscrowFactory({ deployer, owner, tokens, recordedSafe });
   console.log('Wrote', writeDeployments(network.name, chainId, { [ESCROW_FACTORY]: result.factory }));
-  if (result.deployerAuthorized) {
-    console.log(
-      `Note: the deployer ${deployer.address} is still an authorized caller (the constructor's); only the Safe can revoke it (revoke(${deployer.address})).`,
-    );
-  }
   console.log('Next: the Safe authorizes the plane\'s escrow creator (authorize) and the escrows launch later (decision 0080 P10).');
 }
 
@@ -107,11 +104,11 @@ async function deployOffMainnet(chainId: bigint) {
   const owner = escrowFactoryOwner(process.env, { mainnet: false, deployer: deployer.address });
   const demo = owner.toLowerCase() === deployer.address.toLowerCase();
   if (!demo) {
-    // Checked again before the deploy and the transfer (deployOwnedEscrowFactory); here so nothing is deployed for a wrong owner.
+    // Checked again before the deploy (deployOwnedEscrowFactory); here so nothing, MockUSDC included, is deployed for a wrong owner.
     if ((await ethers.provider.getCode(owner)) === '0x') {
-      throw new Error(`REGISTRY_OWNER ${owner} has no code on this chain: the factory's single-step transfer goes to a Safe, never an EOA`);
+      throw new Error(`REGISTRY_OWNER ${owner} has no code on this chain: the factory's owner is a Safe, never an EOA`);
     }
-    console.log(`Owner: ${owner} (REGISTRY_OWNER; the factory is transferred to it at once, and the demo is skipped)`);
+    console.log(`Owner: ${owner} (REGISTRY_OWNER; it owns the factory from its first block, and the demo is skipped)`);
   }
   const isTestnet = network.name === 'baseSepolia';
 
@@ -156,8 +153,14 @@ async function deployOffMainnet(chainId: bigint) {
 
   // 2. EscrowFactory, allowing USDC and BRS (workspace decision 0100,
   //    question 7). The owner changes the allowlist later (allowToken /
-  //    disallowToken). Handed to REGISTRY_OWNER at once when it is set.
-  const { factory: factoryAddr } = await deployOwnedEscrowFactory({ deployer, owner, tokens: [usdcAddr, brsAddr] });
+  //    disallowToken). Owned by REGISTRY_OWNER from its first block when it is
+  //    set; the demo lists the deployer as the one caller, to create its sample.
+  const { factory: factoryAddr } = await deployOwnedEscrowFactory({
+    deployer,
+    owner,
+    tokens: [usdcAddr, brsAddr],
+    callers: demo ? [deployer.address] : [],
+  });
 
   let escrowAddr = '';
   if (demo) {
