@@ -206,10 +206,10 @@ describe('CofferdamHandleAnchor deployed by the mainnet path on a fork of Base m
     const anchor = (await ethers.getContractAt('CofferdamHandleAnchor', d.address)) as unknown as CofferdamHandleAnchor;
     expect(await anchor.isRegistrar(CDP.address)).to.equal(true);
     expect(await anchor.isRegistrar(STANDBY.address)).to.equal(false);
-    await propose(c, d.address, 'anchor-registrar-schedule', { REGISTRAR: STANDBY.address });
-    await rejects(propose(c, d.address, 'anchor-registrar-add', { REGISTRAR: STANDBY.address }), /revert/i);
+    await propose(c, d.address, 'anchor-registrar-schedule', { REGISTRAR: STANDBY.address, RELAYER_ADDRESS: c.relayer.address });
+    await rejects(propose(c, d.address, 'anchor-registrar-add', { REGISTRAR: STANDBY.address, RELAYER_ADDRESS: c.relayer.address }), /revert/i);
     await time.increase(M.safeDelay);
-    await propose(c, d.address, 'anchor-registrar-add', { REGISTRAR: STANDBY.address }, [c.deployer, c.keystone]);
+    await propose(c, d.address, 'anchor-registrar-add', { REGISTRAR: STANDBY.address, RELAYER_ADDRESS: c.relayer.address }, [c.deployer, c.keystone]);
     expect(await anchor.isRegistrar(STANDBY.address)).to.equal(true);
   });
 

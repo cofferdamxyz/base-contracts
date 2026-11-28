@@ -371,6 +371,10 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
     await proposeAndExecute(c, 'anchor-registrar-remove', { REGISTRAR: c.attacker.address });
     expect(await c.anchor.isRegistrar(c.attacker.address)).to.equal(false);
     // A timelocked add is scheduled, and its execution refused until ready.
+    // Never the relayer, a Safe owner or a contract as registrar, as the anchor's deploy refuses them.
+    await rejects(proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: c.relayer.address }), /the plane's relayer/);
+    await rejects(proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: c.owners[0].address }), /signs for the Safe/);
+    await rejects(proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: await c.paymaster.getAddress() }), /has code/);
     await proposeAndExecute(c, 'anchor-registrar-schedule', { REGISTRAR: c.newRelayer.address });
     await rejects(proposeAndExecute(c, 'anchor-registrar-add', { REGISTRAR: c.newRelayer.address }), /revert/i);
   });
@@ -382,15 +386,22 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
     await rejects(proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: c.owners[1].address }), /owner of the Safe/);
     await rejects(proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: await c.paymaster.getAddress() }), /is a contract/);
     await rejects(proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: c.deployer.address, LEDGER_ADDRESS: c.deployer.address }), /the deployer/);
+    // Nor another hot key: the relayer, an anchor registrar.
+    await rejects(proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: c.relayer.address }), /the plane's relayer/);
+    await rejects(proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: c.attacker.address }), /registrar of the handle anchor/);
     await proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: attester });
     expect(await c.ceremonyRegistry.isTrustedAttester(attester)).to.equal(true);
     await rejects(proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: attester }), /trusted attester already/);
     // The last one is removed only when asked: it stops every ceremony.
     await rejects(proposeAndExecute(c, 'ceremony-attester-remove', { ATTESTER: attester }), /last trusted attester/);
-    await proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: c.relayer.address });
+    const second = ethers.Wallet.createRandom().address;
+    await proposeAndExecute(c, 'ceremony-attester-add', { ATTESTER: second });
+    // A removal queued behind the Safe's nonce is refused unless asked: the guard reads today's count.
+    const safeNonce: bigint = await new ethers.Contract(c.safe, SAFE_ABI, ethers.provider).nonce();
+    await rejects(proposeAndExecute(c, 'ceremony-attester-remove', { ATTESTER: attester, SAFE_NONCE: String(safeNonce + 1n) }), /queues this removal/);
     await proposeAndExecute(c, 'ceremony-attester-remove', { ATTESTER: attester });
     expect(await c.ceremonyRegistry.isTrustedAttester(attester)).to.equal(false);
-    await proposeAndExecute(c, 'ceremony-attester-remove', { ATTESTER: c.relayer.address, ALLOW_LAST_ATTESTER: '1' });
+    await proposeAndExecute(c, 'ceremony-attester-remove', { ATTESTER: second, ALLOW_LAST_ATTESTER: '1' });
     expect(await c.ceremonyRegistry.trustedAttesterCount()).to.equal(0n);
 
     const module = await (await ethers.getContractFactory('WebAuthnPasskeyAuthority')).deploy();
@@ -471,6 +482,13 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
     expect(await factory.allowedTokens(USDC)).to.equal(true);
     // Single-step ownership: only to another company-shaped Safe, never an EOA.
     await rejects(proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: c.attacker.address }), /NEW_SAFE/);
+    // A dev-key exception variable never relaxes the single-step transfer's check.
+    const twoOfTwo = await createSafe([c.spares[0].address, c.spares[1].address], 2, `two:${ethers.hexlify(ethers.randomBytes(4))}`);
+    await rejects(proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: twoOfTwo }), /NEW_SAFE/);
+    // To another company-shaped Safe it goes through, at once.
+    const next = await createSafe(c.spares.map((s) => s.address), 2, `escrow-next:${ethers.hexlify(ethers.randomBytes(4))}`);
+    await proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: next });
+    expect(await factory.owner()).to.equal(next);
   });
 
   it("read-back refuses an execution that is not the proposal's, and an effect that does not hold", async function () {

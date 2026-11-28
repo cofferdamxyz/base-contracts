@@ -158,6 +158,8 @@ describe('deploy-handle-anchor on Base mainnet (scripts/lib/handleAnchorMainnet.
     await refused(run(env, { relayers: [] }), /No relayer to refuse/);
     // The deploy would not create the address the CDP policy pins.
     await refused(run({ ...env, HANDLE_ANCHOR_EXPECTED_ADDRESS: RELAYER }), /is not the address this deploy creates/);
+    // A live deploy (not a dry run) names the address the CDP policy was simulated against.
+    await refused(run(env, { dryRun: false, requireExpectedAddress: true }), /HANDLE_ANCHOR_EXPECTED_ADDRESS is required on Base mainnet/);
     await refused(run({ ...env, HANDLE_ANCHOR_EXPECTED_ADDRESS: 'anchor' }), /not an address/);
     // The owner: recorded, the company Safe's shape, the deployer among its owners.
     await refused(run(env, { recorded: {} }), /records no CofferdamSafe/);

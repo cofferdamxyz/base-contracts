@@ -254,6 +254,13 @@ export async function deployHandleAnchorMainnet(o: {
   log(`CofferdamHandleAnchor: ${address} (tx ${receipt.hash}, block ${receipt.blockNumber}, gas ${receipt.gasUsed})`);
   const deployed: HandleAnchorMainnetDeployment = { chainId, address, txHash: receipt.hash, blockNumber: receipt.blockNumber, deployer, safe, registrars, delays };
   o.onMined?.(deployed);
+  // The Ledger may have sent between the nonce read and the deploy: the anchor is recorded as it
+  // is (it exists), but an address the CDP policy does not pin is refused loudly.
+  if (expected && !same(expected, address)) {
+    throw new Error(
+      `The anchor landed at ${address}, not HANDLE_ANCHOR_EXPECTED_ADDRESS ${expected}: the CDP registrar policy pins the other address. Re-pin the policy to ${address} and simulate again before the registrar signs anything`,
+    );
+  }
 
   try {
     await readBackAnchor(o.provider, deployed);

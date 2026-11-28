@@ -3,7 +3,7 @@ import * as path from 'path';
 import { ethers, network } from 'hardhat';
 import { chainId as nodeChainId, isLocalFork, readSafe } from './lib/chain';
 import { readDeployments } from './lib/deployments';
-import { devKeyExceptionRequested } from './lib/devKeyException';
+import { devKeyExceptionRefusal, devKeyExceptionRequested } from './lib/devKeyException';
 import { productionOwnerRefusal } from './lib/productionSafe';
 import {
   SafeProposal,
@@ -84,6 +84,9 @@ function pick(name: string, fromEnv: string | undefined, recorded: string | unde
 
 async function main() {
   const action = parseProposeAction(process.env.SAFE_ACTION);
+  // A set MAINNET_DEV_KEY_EXCEPTION relaxes the company-Safe checks: only a valid one (zkp-test-1, GENERATION=zkp-test-1).
+  const exceptionRefused = devKeyExceptionRefusal();
+  if (exceptionRefused) throw new Error(exceptionRefused);
   const chainId = await nodeChainId();
   console.log(`Safe proposal ${action} on ${network.name} (chain ${chainId})`);
   const recorded = readDeployments(network.name, chainId);

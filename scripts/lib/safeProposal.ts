@@ -10,7 +10,8 @@
 // without the scripts. Signs nothing and holds no key.
 
 import { ethers } from 'ethers';
-import { DEV_KEY_EXCEPTION, SAFE_V141, type SafeFacts, devKeyExceptionRequested } from './devKeyException';
+import { DEV_KEY_EXCEPTION, SAFE_V141, type SafeFacts, devKeyExceptionRefusal, devKeyExceptionRequested } from './devKeyException';
+import { registrarRefusal } from './handleAnchorDeploy';
 import { productionOwnerRefusal } from './productionSafe';
 import { readSafeFacts } from './safeFacts';
 import { ANCHOR_SAFE_ACTIONS, AnchorSafeAction, anchorCall, isAnchorSafeAction } from './handleAnchor';
@@ -332,6 +333,29 @@ export async function relayerAnchorRefusal(provider: ethers.Provider, anchor: st
   return null;
 }
 
+/**
+ * The plane's other hot keys, as far as the chain says: the recorded relay
+ * paymaster's relayer and RELAYER_ADDRESS. One key never holds two roles
+ * (decision 0090 items 3 to 5).
+ */
+async function knownRelayers(ctx: BuildContext): Promise<string[]> {
+  const out: string[] = [];
+  const paymaster = ctx.recorded[RELAY_PAYMASTER]?.address;
+  if (paymaster && (await ctx.provider.getCode(paymaster)) !== '0x') {
+    out.push(await new ethers.Contract(paymaster, ['function relayer() view returns (address)'], ctx.provider).relayer());
+  }
+  const env = ctx.env.RELAYER_ADDRESS?.trim();
+  if (env && ethers.isAddress(env)) out.push(ethers.getAddress(env));
+  return out;
+}
+
+/** Whether `who` is a registrar of the recorded handle anchor. */
+async function isAnchorRegistrar(ctx: BuildContext, who: string): Promise<boolean> {
+  const anchor = ctx.recorded.CofferdamHandleAnchor?.address;
+  if (!anchor || (await ctx.provider.getCode(anchor)) === '0x') return false;
+  return new ethers.Contract(anchor, ['function isRegistrar(address) view returns (bool)'], ctx.provider).isRegistrar(who);
+}
+
 /** The Safe's call for an action: what it sends, a description, and its read-back. */
 export interface SafeCall {
   to: string;
@@ -409,7 +433,10 @@ const SUB_VERIFIER_ABI = ['function proofVerifiers(bytes32 vkeyHash) view return
 export async function nomineeRefusal(ctx: BuildContext, nominee: string): Promise<string | null> {
   if (same(nominee, ctx.safe)) return 'NEW_SAFE is this Safe';
   const facts = await readSafeFacts(ctx.provider, nominee);
-  if (ctx.chainId === 8453n && !devKeyExceptionRequested(ctx.env)) {
+  // The company Safe's shape on 8453, unless a valid M2 dev-key exception (zkp-test-1 only) is
+  // set; an irreversible single-step transfer (the escrow factory's) always takes it.
+  const exception = devKeyExceptionRequested(ctx.env) && devKeyExceptionRefusal(ctx.env) === null && ctx.action !== 'escrow-transfer-ownership';
+  if (ctx.chainId === 8453n && !exception) {
     const r = productionOwnerRefusal(nominee, facts);
     return r ? `NEW_SAFE: ${r}` : null;
   }
@@ -557,6 +584,24 @@ async function anchorSafeCall(ctx: BuildContext, action: AnchorSafeAction): Prom
     const refused = await nomineeRefusal(ctx, call.args[0] as string);
     if (refused) throw new Error(refused);
   }
+  if (action === 'anchor-registrar-schedule' || action === 'anchor-registrar-add') {
+    // As the anchor's deploy checks its constructor's registrars: never the Ledger, the dev wallet,
+    // the relayer, the Safe or one of its owners, or a contract (a 7702-delegated EOA allowed).
+    const registrar = call.args[0] as string;
+    const code = await ctx.provider.getCode(registrar);
+    const refused = registrarRefusal({
+      registrar,
+      deployer: ctx.env.LEDGER_ADDRESS?.trim() || ethers.ZeroAddress,
+      safe: ctx.safe,
+      safeOwners: ctx.safeFacts.owners,
+      relayers: await knownRelayers(ctx),
+      registrarHasCode: code !== '0x' && !code.toLowerCase().startsWith(EIP7702_PREFIX),
+    });
+    if (refused) throw new Error(refused);
+    if (ctx.chainId === 8453n && (await knownRelayers(ctx)).length === 0) {
+      throw new Error('No relayer to refuse as a registrar: record the generation\'s CofferdamRelayPaymaster or set RELAYER_ADDRESS (the CDP relayer account)');
+    }
+  }
   const notes: string[] = [];
   const c = (label: string, fn: string, args: unknown[], value: unknown, op: 'eq' | 'ne' = 'eq', index = 0) =>
     callCheck(label, ctx.target, iface, fn, args, op, value, index);
@@ -643,7 +688,12 @@ const EIP7702_PREFIX = '0xef0100';
  * the deployer Ledger or the M2 dev wallet. A Safe signer as attester would
  * let one hardware wallet co-sign ceremonies with no second signature.
  */
-export function attesterRefusal(attester: string, o: { safe: string; owners: string[]; deployer?: string; code: string }): string | null {
+export function attesterRefusal(
+  attester: string,
+  o: { safe: string; owners: string[]; deployer?: string; code: string; relayers?: string[]; isRegistrar?: boolean },
+): string | null {
+  if ((o.relayers ?? []).some((x) => same(x, attester))) return `ATTESTER ${attester} is the plane's relayer: the attester is a key of its own`;
+  if (o.isRegistrar) return `ATTESTER ${attester} is a registrar of the handle anchor: the attester is a key of its own`;
   if (same(attester, o.safe)) return 'ATTESTER is the Safe itself';
   if (o.owners.some((x) => same(x, attester))) return `ATTESTER ${attester} is an owner of the Safe: a Safe signer is never an attester`;
   if (o.deployer && same(o.deployer, attester)) return `ATTESTER ${attester} is the deployer (the Ledger)`;
@@ -684,6 +734,8 @@ async function registryListCall(ctx: BuildContext): Promise<SafeCall> {
         owners: ctx.safeFacts.owners,
         deployer: ctx.env.LEDGER_ADDRESS?.trim() || undefined,
         code: await ctx.provider.getCode(attester),
+        relayers: await knownRelayers(ctx),
+        isRegistrar: await isAnchorRegistrar(ctx, attester),
       });
       if (refusal) throw new Error(refusal);
       if (await r.isTrustedAttester(attester)) throw new Error(`${attester} is a trusted attester already`);
@@ -696,6 +748,15 @@ async function registryListCall(ctx: BuildContext): Promise<SafeCall> {
       const attester = envAddress(ctx.env, 'ATTESTER');
       if (!(await r.isTrustedAttester(attester))) throw new Error(`${attester} is not a trusted attester`);
       const count: bigint = await r.trustedAttesterCount();
+      // The count is read now: a removal queued behind another (SAFE_NONCE ahead of the Safe's)
+      // could leave none without the guard seeing it, so a queued removal is refused unless asked.
+      const safeNonce: bigint = await new ethers.Contract(ctx.safe, ['function nonce() view returns (uint256)'], ctx.provider).nonce();
+      const proposed = ctx.env.SAFE_NONCE?.trim();
+      if (proposed && /^[0-9]+$/.test(proposed) && BigInt(proposed) > safeNonce && ctx.env.ALLOW_QUEUED_ATTESTER_REMOVE?.trim() !== '1') {
+        throw new Error(
+          `SAFE_NONCE ${proposed} queues this removal behind the Safe's nonce ${safeNonce}: the last-attester guard reads today's count. Execute the earlier ones first, or rerun with ALLOW_QUEUED_ATTESTER_REMOVE=1`,
+        );
+      }
       // The last attester's removal stops first-High upgrades, Partner and hard recoveries: only when asked.
       if (count <= 1n && ctx.env.ALLOW_LAST_ATTESTER?.trim() !== '1') {
         throw new Error(
@@ -707,7 +768,7 @@ async function registryListCall(ctx: BuildContext): Promise<SafeCall> {
         'removeAttester',
         [attester],
         `removeAttester(${attester}) (immediate; ${count - 1n} trusted attester(s) left)`,
-        [c('isTrustedAttester', 'isTrustedAttester', [attester], false), c('trustedAttesterCount', 'trustedAttesterCount', [], count - 1n)],
+        [c('isTrustedAttester', 'isTrustedAttester', [attester], false)],
         count <= 1n ? ['No attester will be left: ceremonies stop until the Safe adds one'] : [],
       );
     }
@@ -779,6 +840,7 @@ async function escrowFactoryCall(ctx: BuildContext): Promise<SafeCall> {
       if (authorize && ctx.safeFacts.owners.some((o) => same(o, caller))) {
         throw new Error(`CALLER ${caller} is an owner of the Safe: a Safe signer never creates escrows on its own`);
       }
+      if (authorize && same(caller, DEV_KEY_EXCEPTION.signer)) throw new Error(`CALLER ${caller} is the M2 dev wallet`);
       return call(
         authorize ? 'authorize' : 'revoke',
         [caller],
