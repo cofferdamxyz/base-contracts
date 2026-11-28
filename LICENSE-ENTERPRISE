@@ -1,0 +1,24 @@
+COFFERDAM ENTERPRISE CONTRACTS — PROPRIETARY LICENSE
+
+Copyright (c) 2026 Cofferdam Inc. All rights reserved.
+
+The contracts, documents and tools in contracts/escrow/, contracts/company/,
+contracts/treasury/, contracts/wallet/ and cli/enterprise/ ("Enterprise
+Contracts"), formerly the enterprise-contracts repository, are PROPRIETARY
+and CONFIDENTIAL. No part of these contracts may be copied, modified,
+distributed, or deployed without the express written permission of
+Cofferdam Inc.
+
+UNAUTHORIZED USE, COPYING, MODIFICATION, MERGING, PUBLICATION, DISTRIBUTION,
+SUBLICENSING, AND/OR DEPLOYMENT OF THESE CONTRACTS IS STRICTLY PROHIBITED.
+
+Access is granted only to authorized partners and customers of Cofferdam
+Enterprise. (This file stands until the founder rules on the licence under
+workspace decision 0109; the commit that replaces it with MIT is separate.)
+
+For licensing inquiries, contact: legal@cofferdam.xyz
+
+---
+
+Every other file of this repository keeps the licence its SPDX header names
+(MIT for the public core) and is not affected by this proprietary license.

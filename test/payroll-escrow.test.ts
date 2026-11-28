@@ -16,7 +16,7 @@ const abi = ethers.AbiCoder.defaultAbiCoder();
 const leafOf = (account: string, role: string) => ethers.keccak256(abi.encode(['address', 'bytes32'], [account, role]));
 const pair = (a: string, b: string) => ethers.keccak256(ethers.solidityPacked(['bytes32', 'bytes32'], a < b ? [a, b] : [b, a]));
 
-/** The org tree as enterprise-cli/lib/merkle.ts builds it: sorted pairs, odd layers duplicate the last node. */
+/** The org tree as cli/enterprise/lib/merkle.ts builds it: sorted pairs, odd layers duplicate the last node. */
 function buildTree(leaves: string[]) {
   const layers: string[][] = [leaves];
   let current = leaves;
