@@ -30,7 +30,7 @@ No Cofferdam key can write a company's state or move its funds (workspace decisi
 | `CofferdamCompanyRegistry` | owner (the registrar: the Cofferdam Safe on mainnet; two-step transfer) | `registerCompany(domainHash, companyAnchor, companyWallet, dnsProofHash)` once per domain and per anchor; `pauseCompany`, `unpauseCompany` |
 | `CofferdamCorporateRegistry` | the company's wallet (`companyWalletOf(anchor)`) | `updateOrgRoot`, `delegateWitness`, `revokeWitness` |
 | | owner (the registrar; two-step transfer) | `pauseCompany`, `unpauseCompany`, which block root updates and nothing else |
-| `EscrowFactory` | owner (the Cofferdam Safe on mainnet; single-step transfer) | `authorize` / `revoke` callers; `allowToken` / `disallowToken` |
+| `EscrowFactory` | owner, named in the constructor (the Cofferdam Safe on mainnet, from its first block; two-step transfer: `transferOwnership`, then the nominee's `acceptOwnership`) | `authorize` / `revoke` callers; `allowToken` / `disallowToken` |
 | | an authorized caller | `createSpotEscrow(token, policy, salt)`, `createPayrollEscrow(token, funder, orgRoot, policy, salt)`, in an allowed token only |
 
 `companyAnchor = keccak256("cofferdam-company-v1" || canonicalDomain)` and `domainHash = keccak256(canonicalDomain)`. The DNS TXT proof (`_cofferdam-verify.<domain>`) is checked off-chain; its hash is recorded in `CompanyRegistered`.

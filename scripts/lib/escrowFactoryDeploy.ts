@@ -78,6 +78,27 @@ export async function deployOwnedEscrowFactory(o: {
   for (const c of callers) {
     if (!(await read.authorizedCallers(c, at))) throw new Error(`${ESCROW_FACTORY} ${address}: ${c} is not authorized after the deploy`);
   }
+  // Exactly the inputs, by the deploy's own events: one CallerAuthorized per caller and one TokenAllowed
+  // per token, each credited to the owner, never the deployer.
+  const parsed = receipt!.logs
+    .map((l) => {
+      try {
+        return read.interface.parseLog(l);
+      } catch {
+        return null;
+      }
+    })
+    .filter((p) => p !== null);
+  const authorized = parsed.filter((p) => p!.name === 'CallerAuthorized');
+  const allowed = parsed.filter((p) => p!.name === 'TokenAllowed');
+  if (
+    authorized.length !== callers.length ||
+    authorized.some((p) => !callers.some((c) => same(c, p!.args[0])) || !same(p!.args[1], owner)) ||
+    allowed.length !== o.tokens.length ||
+    allowed.some((p) => !o.tokens.some((t) => same(t, p!.args[0])) || !same(p!.args[2], owner))
+  ) {
+    throw new Error(`${ESCROW_FACTORY} ${address}: the deploy's CallerAuthorized and TokenAllowed events are not exactly the inputs, credited to ${owner}`);
+  }
   const deployerAuthorized: boolean = await read.authorizedCallers(deployer, at);
   if (deployerAuthorized !== callers.some((c) => same(c, deployer))) {
     throw new Error(`${ESCROW_FACTORY} ${address}: authorizedCallers(deployer) reads ${deployerAuthorized}, which the constructor's callers do not explain`);

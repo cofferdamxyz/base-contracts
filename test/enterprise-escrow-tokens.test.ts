@@ -159,6 +159,9 @@ describe('EscrowFactory — token allowlist', () => {
     const factory = (await Factory.deploy(safe.address, [caller.address], [await usdc.getAddress()])) as any;
     await expect(factory.deploymentTransaction())
       .to.emit(factory, 'OwnershipTransferred').withArgs(ethers.ZeroAddress, safe.address);
+    // The constructor's events credit the owner, never the deployer.
+    await expect(factory.deploymentTransaction()).to.emit(factory, 'CallerAuthorized').withArgs(caller.address, safe.address);
+    await expect(factory.deploymentTransaction()).to.emit(factory, 'TokenAllowed').withArgs(await usdc.getAddress(), 6, safe.address);
     expect(await factory.owner()).to.equal(safe.address);
     expect(await factory.authorizedCallers(caller.address)).to.equal(true);
     expect(await factory.authorizedCallers(deployer.address)).to.equal(false);

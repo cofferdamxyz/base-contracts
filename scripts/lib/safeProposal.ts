@@ -437,9 +437,9 @@ const SUB_VERIFIER_ABI = ['function proofVerifiers(bytes32 vkeyHash) view return
 export async function nomineeRefusal(ctx: BuildContext, nominee: string): Promise<string | null> {
   if (same(nominee, ctx.safe)) return 'NEW_SAFE is this Safe';
   const facts = await readSafeFacts(ctx.provider, nominee);
-  // The company Safe's shape on 8453, unless a valid M2 dev-key exception (zkp-test-1 only) is
-  // set; an irreversible single-step transfer (the escrow factory's) always takes it.
-  const exception = devKeyExceptionRequested(ctx.env) && devKeyExceptionRefusal(ctx.env) === null && ctx.action !== 'escrow-transfer-ownership';
+  // The company Safe's shape on 8453, unless a valid M2 dev-key exception (zkp-test-1 only) is set:
+  // every transfer is two-step, so a nominee only takes ownership by accepting through its own Safe.
+  const exception = devKeyExceptionRequested(ctx.env) && devKeyExceptionRefusal(ctx.env) === null;
   if (ctx.chainId === 8453n && !exception) {
     const r = productionOwnerRefusal(nominee, facts);
     return r ? `NEW_SAFE: ${r}` : null;

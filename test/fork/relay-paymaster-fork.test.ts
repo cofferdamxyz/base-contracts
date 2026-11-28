@@ -483,13 +483,10 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
     await rejects(proposeAndExecute(ctx, 'escrow-allow-token', { TOKEN: c.attacker.address }), /has no code/);
     await proposeAndExecute(ctx, 'escrow-allow-token', { TOKEN: USDC });
     expect(await factory.allowedTokens(USDC)).to.equal(true);
-    // Two-step ownership, only to a company-shaped Safe; a valid dev-key exception changes nothing for it.
+    // Two-step ownership, only to a company-shaped Safe: an EOA and a 2-of-2 Safe are refused.
     await rejects(proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: c.attacker.address }), /NEW_SAFE/);
     const twoOfTwo = await createSafe([c.spares[0].address, c.spares[1].address], 2, `two:${ethers.hexlify(ethers.randomBytes(4))}`);
-    await rejects(
-      proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: twoOfTwo, MAINNET_DEV_KEY_EXCEPTION: 'zkp-test-1', GENERATION: 'zkp-test-1' }),
-      /NEW_SAFE/,
-    );
+    await rejects(proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: twoOfTwo }), /NEW_SAFE/);
     const next = await createSafe(c.spares.map((s) => s.address), 2, `escrow-next:${ethers.hexlify(ethers.randomBytes(4))}`);
     await proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: next });
     expect(await factory.pendingOwner()).to.equal(next);

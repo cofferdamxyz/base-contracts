@@ -85,16 +85,17 @@ contract EscrowFactory {
         for (uint256 i = 0; i < _initialCallers.length; i++) {
             require(_initialCallers[i] != address(0), "Zero address");
             authorizedCallers[_initialCallers[i]] = true;
-            emit CallerAuthorized(_initialCallers[i], msg.sender);
+            // Credited to the owner, never the deployer, who holds no role.
+            emit CallerAuthorized(_initialCallers[i], _initialOwner);
         }
         for (uint256 i = 0; i < _tokens.length; i++) {
-            _allowToken(_tokens[i]);
+            _allowToken(_tokens[i], _initialOwner);
         }
     }
 
     /// @notice Owner adds a token new escrows may be created in.
     function allowToken(address _token) external onlyOwner {
-        _allowToken(_token);
+        _allowToken(_token, msg.sender);
     }
 
     /// @notice Owner stops new escrows in a token. Existing escrows in it are
@@ -105,13 +106,14 @@ contract EscrowFactory {
         emit TokenDisallowed(_token, msg.sender);
     }
 
-    function _allowToken(address _token) internal {
+    /// @param _by Who the `TokenAllowed` event credits: the owner (the constructor's, or the caller of `allowToken`).
+    function _allowToken(address _token, address _by) internal {
         require(_token.code.length > 0, "Token has no code");
         require(!allowedTokens[_token], "Token already allowed");
         // Reverts for an address that is no ERC-20 with metadata.
         uint8 decimals = IERC20Metadata(_token).decimals();
         allowedTokens[_token] = true;
-        emit TokenAllowed(_token, decimals, msg.sender);
+        emit TokenAllowed(_token, decimals, _by);
     }
 
     function authorize(address _caller) external onlyOwner {
