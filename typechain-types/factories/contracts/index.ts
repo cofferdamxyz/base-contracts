@@ -12,5 +12,3 @@ export * as registry from "./registry";
 export * as self from "./self";
 export * as spike from "./spike";
 export * as test from "./test";
-export * as treasury from "./treasury";
-export * as wallet from "./wallet";

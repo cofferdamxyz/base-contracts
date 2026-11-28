@@ -341,14 +341,6 @@ declare module "hardhat/types/runtime" {
       name: "ZKPassportExampleConsumer",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.ZKPassportExampleConsumer__factory>;
-    getContractFactory(
-      name: "CofferdamSubTreasuryFactory",
-      signerOrOptions?: ethers.Signer | FactoryOptions
-    ): Promise<Contracts.CofferdamSubTreasuryFactory__factory>;
-    getContractFactory(
-      name: "CofferdamWalletBind",
-      signerOrOptions?: ethers.Signer | FactoryOptions
-    ): Promise<Contracts.CofferdamWalletBind__factory>;
 
     getContractAt(
       name: "Ownable",
@@ -760,16 +752,6 @@ declare module "hardhat/types/runtime" {
       address: string | ethers.Addressable,
       signer?: ethers.Signer
     ): Promise<Contracts.ZKPassportExampleConsumer>;
-    getContractAt(
-      name: "CofferdamSubTreasuryFactory",
-      address: string | ethers.Addressable,
-      signer?: ethers.Signer
-    ): Promise<Contracts.CofferdamSubTreasuryFactory>;
-    getContractAt(
-      name: "CofferdamWalletBind",
-      address: string | ethers.Addressable,
-      signer?: ethers.Signer
-    ): Promise<Contracts.CofferdamWalletBind>;
 
     deployContract(
       name: "Ownable",
@@ -1099,14 +1081,6 @@ declare module "hardhat/types/runtime" {
       name: "ZKPassportExampleConsumer",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.ZKPassportExampleConsumer>;
-    deployContract(
-      name: "CofferdamSubTreasuryFactory",
-      signerOrOptions?: ethers.Signer | DeployContractOptions
-    ): Promise<Contracts.CofferdamSubTreasuryFactory>;
-    deployContract(
-      name: "CofferdamWalletBind",
-      signerOrOptions?: ethers.Signer | DeployContractOptions
-    ): Promise<Contracts.CofferdamWalletBind>;
 
     deployContract(
       name: "Ownable",
@@ -1518,16 +1492,6 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.ZKPassportExampleConsumer>;
-    deployContract(
-      name: "CofferdamSubTreasuryFactory",
-      args: any[],
-      signerOrOptions?: ethers.Signer | DeployContractOptions
-    ): Promise<Contracts.CofferdamSubTreasuryFactory>;
-    deployContract(
-      name: "CofferdamWalletBind",
-      args: any[],
-      signerOrOptions?: ethers.Signer | DeployContractOptions
-    ): Promise<Contracts.CofferdamWalletBind>;
 
     // default types
     getContractFactory(

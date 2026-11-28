@@ -170,7 +170,3 @@ export type { IZKPassportHelperScopes } from "./contracts/test/ZKPassportExample
 export { IZKPassportHelperScopes__factory } from "./factories/contracts/test/ZKPassportExampleConsumer.sol/IZKPassportHelperScopes__factory";
 export type { ZKPassportExampleConsumer } from "./contracts/test/ZKPassportExampleConsumer.sol/ZKPassportExampleConsumer";
 export { ZKPassportExampleConsumer__factory } from "./factories/contracts/test/ZKPassportExampleConsumer.sol/ZKPassportExampleConsumer__factory";
-export type { CofferdamSubTreasuryFactory } from "./contracts/treasury/CofferdamSubTreasuryFactory";
-export { CofferdamSubTreasuryFactory__factory } from "./factories/contracts/treasury/CofferdamSubTreasuryFactory__factory";
-export type { CofferdamWalletBind } from "./contracts/wallet/CofferdamWalletBind";
-export { CofferdamWalletBind__factory } from "./factories/contracts/wallet/CofferdamWalletBind__factory";

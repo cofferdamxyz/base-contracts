@@ -23,7 +23,3 @@ import type * as spike from "./spike";
 export type { spike };
 import type * as test from "./test";
 export type { test };
-import type * as treasury from "./treasury";
-export type { treasury };
-import type * as wallet from "./wallet";
-export type { wallet };

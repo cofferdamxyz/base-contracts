@@ -16,14 +16,10 @@ contracts/escrow/
   CofferdamSpotEscrow.sol          one job: fund, award, witness check-in and check-out, kill fee, arbiter
   CofferdamPayrollEscrow.sol       one pay period for one employee, proven against the org root
   SPOT_ESCROW_RULES.md             the spot escrow's rules and parameters
-contracts/treasury/
-  CofferdamSubTreasuryFactory.sol  skeleton (P2): records a config, deploys nothing, no access control
-contracts/wallet/
-  CofferdamWalletBind.sol          skeleton (P2): records a binding, no proof check, no access control
 cli/enterprise/                    an interactive CLI that runs the contracts on a local Anvil node
 ```
 
-The two skeletons are not deployed anywhere and must not be: their access control is still a `TODO`.
+The private module also held two P2 skeletons, `CofferdamSubTreasuryFactory` and `CofferdamWalletBind`, with no access control and never deployed. They were left out here (workspace decision 0109) and remain in the history: `git show 19cdbda:treasury/CofferdamSubTreasuryFactory.sol` (enterprise-contracts `19cdbda`, reachable through the merge).
 
 ## Who may do what
 

@@ -12,8 +12,7 @@ interfaces, all MIT except `contracts/identity/zkpassport/ZKPassportSubVerifierC
 (Apache-2.0, ported from ZKPassport with its notice), a gas-measurement spike that is never deployed
 (`contracts/spike/`), plus the escrows (`contracts/escrow/`: `EscrowFactory`,
 `CofferdamSpotEscrow`, `CofferdamPayrollEscrow`, `IEscrow`), the company
-registries (`contracts/company/`), two never-deployed skeletons
-(`contracts/treasury/`, `contracts/wallet/`) and their CLI (`cli/enterprise/`).
+registries (`contracts/company/`) and their CLI (`cli/enterprise/`).
 Those were the private submodule `cofferdamxyz/enterprise-contracts` until
 they were merged here with their history (workspace decision 0109, which
 amends decision 0002), under MIT like the core (the root `LICENSE`). Hardhat with TypeScript tests. Design and the byte-level
