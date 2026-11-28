@@ -7,7 +7,7 @@ Cofferdam's Base contracts: the ERC-4337 account layer (`contracts/account/`,
 identity registry and its ZKPassport adapters (`contracts/identity/`, decision 0080:
 through `RootVerifier`, and the pepper's direct one, not deployed), the
 handle anchor (`contracts/handles/`, decision 0086; on Base Sepolia since 2026-11-20; `scripts/deploy-handle-anchor.ts`
-deploys it on Base Sepolia only) and the
+deploys it on Base Sepolia, and on Base mainnet through the Ledger owned by the company Safe, built, not run) and the
 interfaces, all MIT except `contracts/identity/zkpassport/ZKPassportSubVerifierChecks.sol`
 (Apache-2.0, ported from ZKPassport with its notice), a gas-measurement spike that is never deployed
 (`contracts/spike/`), plus the proprietary enterprise module as the private git
