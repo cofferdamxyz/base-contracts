@@ -318,6 +318,20 @@ export function actionTarget(action: ProposeAction): { key: string; env: string;
   return { key: 'CofferdamIdentityRegistry', env: 'IDENTITY_REGISTRY', safeKeys: ['CofferdamSafe'] };
 }
 
+/**
+ * Why `relayer` may not be the relayer while `anchor` (the generation's
+ * recorded CofferdamHandleAnchor, if any) lists it as a registrar, or null:
+ * one key relaying ops and signing as registrar would put both roles behind
+ * one CDP credential (decision 0090 items 3 and 4). The anchor's deploy makes
+ * the same check the other way round (handleAnchorMainnet.ts).
+ */
+export async function relayerAnchorRefusal(provider: ethers.Provider, anchor: string | undefined, relayer: string): Promise<string | null> {
+  if (!anchor) return null;
+  const a = new ethers.Contract(anchor, ['function isRegistrar(address) view returns (bool)'], provider);
+  if (await a.isRegistrar(relayer)) return `The relayer ${relayer} is a registrar of the generation's handle anchor ${anchor}: the relayer is never a registrar`;
+  return null;
+}
+
 /** The Safe's call for an action: what it sends, a description, and its read-back. */
 export interface SafeCall {
   to: string;
@@ -457,6 +471,8 @@ async function paymasterCall(ctx: BuildContext): Promise<SafeCall> {
       const refusal = relayerRefusal(relayer, { owner: ctx.safe, deployer: ledger, mainnet, code: await ctx.provider.getCode(relayer) });
       if (refusal) throw new Error(refusal);
       if (ctx.safeFacts.owners.some((o) => same(o, relayer))) throw new Error(`The relayer ${relayer} is an owner of the Safe: a Safe signer is never the relayer`);
+      const anchorRefusal = await relayerAnchorRefusal(ctx.provider, ctx.recorded.CofferdamHandleAnchor?.address, relayer);
+      if (anchorRefusal) throw new Error(anchorRefusal);
       const current: string = await p.relayer();
       if (same(current, relayer)) throw new Error(`The relayer is ${relayer} already`);
       return call('setRelayer', [relayer], `setRelayer(${relayer}) (was ${current})`, [check('relayer', 'relayer', relayer)]);

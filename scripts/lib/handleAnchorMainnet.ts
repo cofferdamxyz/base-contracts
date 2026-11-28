@@ -166,6 +166,12 @@ export async function deployHandleAnchorMainnet(o: {
    */
   relayers: string[];
   dryRun?: boolean;
+  /**
+   * A live Base mainnet deploy (not a fork, not a dry run) must name the address
+   * the CDP registrar's policy was pinned to and simulated against
+   * (HANDLE_ANCHOR_EXPECTED_ADDRESS): any Ledger transaction moves the nonce.
+   */
+  requireExpectedAddress?: boolean;
   /** Called once the deploy mines, before the read-back, so the anchor is recorded even when a read fails. */
   onMined?: (d: HandleAnchorMainnetDeployment) => void;
   log?: (line: string) => void;
@@ -192,6 +198,11 @@ export async function deployHandleAnchorMainnet(o: {
   }
   const expected = o.env.HANDLE_ANCHOR_EXPECTED_ADDRESS?.trim();
   if (expected && !ethers.isAddress(expected)) throw new Error(`HANDLE_ANCHOR_EXPECTED_ADDRESS ${expected} is not an address`);
+  if (!expected && o.requireExpectedAddress && !o.dryRun) {
+    throw new Error(
+      'HANDLE_ANCHOR_EXPECTED_ADDRESS is required on Base mainnet: run with DRY_RUN=1 for the predicted address, pin the CDP registrar policy to it and pass setup.mjs simulate, then deploy with it set',
+    );
+  }
 
   const deployer = ethers.getAddress(await o.deployer.getAddress());
   const delays = mainnetAnchorDelaysFrom(o.env);

@@ -128,7 +128,7 @@ async function main() {
 //   HANDLE_ANCHOR_SAFE, REGISTRY_OWNER   optional: may only repeat the recorded CofferdamSafe
 //   RELAYER_ADDRESS     refused as a registrar, beside the generation's relay paymaster's
 //                       relayer; required when the generation records no relay paymaster
-//   HANDLE_ANCHOR_EXPECTED_ADDRESS   optional: the address the CDP registrar policy
+//   HANDLE_ANCHOR_EXPECTED_ADDRESS   required on live Base mainnet (optional on a fork and with DRY_RUN): the address the CDP registrar policy
 //                       pins (the dry run prints it); refused when the deploy would
 //                       create another (the Ledger sent in between)
 //   DRY_RUN=1           the checks, the anchor's predicted address and a gas
@@ -183,6 +183,8 @@ async function mainnet(chainId: bigint) {
     readSafe,
     relayers,
     dryRun,
+    // A live deploy pins the address the CDP policy was simulated against; a fork dry run need not.
+    requireExpectedAddress: !(await isLocalFork()),
     onMined: (d) => {
       recordHandleAnchorMainnet(file, d);
       console.log('Wrote', file);

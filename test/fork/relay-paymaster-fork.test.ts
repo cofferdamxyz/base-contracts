@@ -366,6 +366,8 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
     expect(await c.registry.isTestAccount(c.attacker.address)).to.equal(true);
     // The anchor's immediate removal of a registrar.
     expect(await c.anchor.isRegistrar(c.attacker.address)).to.equal(true);
+    // While it is a registrar, it is never made the relayer.
+    await rejects(proposeAndExecute(c, 'paymaster-set-relayer', { RELAYER_ADDRESS: c.attacker.address }), /registrar of the generation's handle anchor/);
     await proposeAndExecute(c, 'anchor-registrar-remove', { REGISTRAR: c.attacker.address });
     expect(await c.anchor.isRegistrar(c.attacker.address)).to.equal(false);
     // A timelocked add is scheduled, and its execution refused until ready.
