@@ -1,7 +1,8 @@
 # Cofferdam Enterprise CLI
 
-Proprietary CLI for modeling real company operations on the Anvil blockchain.
-Decoupled from the public CLI to keep proprietary contract usage out of the open-source repo.
+An interactive CLI that runs the enterprise contracts on a local Anvil node: the
+registries, an org tree and both escrows, each step signed by the role the
+contract checks. Anvil's public test accounts only; never a real network.
 
 ## Quick Start
 
@@ -62,7 +63,7 @@ Register a company by domain (e.g. `acme.com`). The CLI:
 - Canonicalizes the domain
 - Derives `companyAnchor = keccak256("cofferdam-company-v1" || canonicalDomain)`
 - Simulates DNS TXT proof (`_cofferdam-verify.<domain>`)
-- Submits `registerCompany(domainHash, companyAnchor, dnsProofHash)` on-chain
+- Submits `registerCompany(domainHash, companyAnchor, companyWallet, dnsProofHash)` on-chain, with an Anvil account as the company's wallet
 - Saves company to state JSON
 
 ### 4. Org Tree (CSV Import → Merkle → Publish)
@@ -81,13 +82,16 @@ Register a company by domain (e.g. `acme.com`). The CLI:
 
 ### 5. Spot Escrow (Gig/Temporary Work)
 
-Full lifecycle: **Create → Fund → Check-in → Check-out → Release**
+Full lifecycle: **Create → Fund → Award → Check-in → Check-out (pays)**
 
-- Worker identity via Self.xyz nullifier (not Merkle org tree)
-- Funder deposits USDC via `approve` + `fund`
-- Worker checks in (resolves address), checks out
-- After dispute window, anyone can call `release`
-- Cancel (pre-fund) or refund (post-fund) available
+- The policy's twelve fields: the company's wallet funds; the recruiter (`hr`),
+  witness (`witness`) and arbiter (`arbitrator`) default to the Anvil accounts
+  named for them; `workerNullifier` is zero
+- The funder deposits USDC via `approve` + `fund`; the recruiter awards a worker
+- The witness checks the awarded worker in, and checking out pays them in the
+  same transaction
+- Exits: claim after the check-out timeout (anyone), dispute (a party) and
+  resolve (the arbiter), cancel, refund with the kill fee, reclaim a no-show
 
 ### 6. Payroll Escrow (Recurring Salary)
 

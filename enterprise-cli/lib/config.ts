@@ -35,10 +35,13 @@ export interface EscrowRecord {
   type: 'spot' | 'payroll';
   companyDomain: string;
   funder: string;
-  workerNullifier?: string;  // spot
+  workerNullifier?: string;  // spot, older records only: the CLI now passes zero (decision 0059)
+  recruiter?: string;        // spot: awards the worker, assigns the witness
+  witness?: string;          // spot: checks the worker in and out
+  arbiter?: string;          // spot: resolves a dispute
   workerRole?: string;       // payroll: the employee's job title (org-tree role)
   managerRole?: string;      // payroll: the approving job title (org-tree role)
-  workerAddress?: string;    // resolved at check-in / claim
+  workerAddress?: string;    // spot: the awarded worker; payroll: the named worker
   amount: string;            // USDC human units
   state: string;             // Created, Funded, Active, Pending, Released, etc.
   createdAt: string;
