@@ -1,9 +1,9 @@
 name: Slither
 
-# Slither, the Solidity analyser CodeQL does not cover, over the public core
-# (workspace docs/runbooks/agentic-loop-completion.md, the security lane). The
-# private submodule contracts/enterprise is never initialised here, as in CI;
-# run Slither over it on the Mac. Results go to code scanning, where the
+# Slither, the Solidity analyser CodeQL does not cover, over every contract
+# here, the escrows and company registries included (workspace
+# docs/runbooks/agentic-loop-completion.md, the security lane; decision 0109).
+# Results go to code scanning, where the
 # Security bot reads them with the other alerts; a finding never fails the job,
 # triage decides. Informational and optimisation checks are left out (naming,
 # assembly use), so code scanning holds what a reviewer should read.
@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   slither:
-    name: slither (public core)
+    name: slither
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -45,7 +45,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: false
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -60,7 +59,7 @@ jobs:
       - name: Run Slither
         run: |
           python3 -m slither . --hardhat-ignore-compile \
-            --filter-paths "node_modules|contracts/enterprise|contracts/test" \
+            --filter-paths "node_modules|contracts/test" \
             --exclude-dependencies --exclude-informational --exclude-optimization \
             --sarif slither.sarif --fail-none
 

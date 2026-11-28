@@ -15,7 +15,7 @@ import {
 } from './lib/escrowFactory';
 import { deployOwnedEscrowFactory } from './lib/escrowFactoryDeploy';
 
-// Deploys EscrowFactory (the private enterprise submodule), whose escrows each
+// Deploys EscrowFactory (contracts/escrow/), whose escrows each
 // take one token from the owner's allowlist (workspace decision 0100,
 // question 7).
 //

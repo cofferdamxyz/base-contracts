@@ -3,7 +3,7 @@
 // with on Base mainnet, and the demo's role keys, which never reach chain 8453.
 // Imports nothing from Hardhat, so the tests call it without a network.
 //
-// The factory (the private enterprise submodule) makes its deployer the owner
+// The factory (contracts/escrow/EscrowFactory.sol) makes its deployer the owner
 // and an authorized caller in its constructor, and its `transferOwnership` is
 // single-step: a deploy that hands it to the company Safe transfers it in the
 // same run, and a wrong address cannot be taken back.

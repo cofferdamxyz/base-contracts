@@ -8,8 +8,6 @@ import { time } from '@nomicfoundation/hardhat-network-helpers';
  * EscrowFactory creates escrows only in tokens on its owner's allowlist.
  * Amounts are in the token's base units, so the same escrow runs USDC (6
  * decimals), mainnet BRS (6) and Pods' pBRL on Base Sepolia (18).
- *
- * Deploys enterprise contracts, so CI skips it (`enterprise-*`); run on the Mac.
  */
 
 const USDC_ARTIFACT = 'contracts/test/MockUSDC.sol:USDC';

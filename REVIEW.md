@@ -9,7 +9,8 @@ Read with `AGENTS.md` and the workspace `docs/architecture/contracts.md` and `ac
 - A change to an encoding (passkey config, genesis `Permission`, account salt) without the SDK's encoder changing in the same pass.
 - Reentrancy, an unchecked external call or return value, an unbounded loop over user-controlled data, a missing event on a state change.
 - An ABI change without regenerated `typechain-types/`; a deployed address changed in `deployments/` without every mirror (the API's `src/chain/deployments.ts`, the attester pin, the app env, `contracts.md`) and a workspace decision.
-- A test that only runs with the private `contracts/enterprise/` submodule presented as checked from the cloud, where it is absent.
+- An escrow, Cofferdam's or a company's (`CONTRIBUTING.md`), that lets a Cofferdam key or a key of the company's alone move a worker's funds, pays an address chosen at release, lets one party hold two roles the escrow keeps apart (funder, recruiter, witness, arbiter, worker), publishes a nullifier or an address beyond what Cofferdam's own escrows publish, or skips the award clearance, the fee or the dispute rules once those exist (decisions 0027, 0059, 0079, 0083, 0103 and 0108 rule 10).
+- An escrow change described as touching nothing deployed: any source change gives the next deploy a new runtime code hash (the metadata hash), and the code-hash grants follow.
 
 ## Skip
 

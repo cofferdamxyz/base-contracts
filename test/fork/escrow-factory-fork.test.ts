@@ -17,8 +17,7 @@ import { deployOwnedEscrowFactory } from '../../scripts/lib/escrowFactoryDeploy'
 //   BASE_FORK=1 npx hardhat test test/fork/escrow-factory-fork.test.ts   (yarn test:fork:escrow)
 //
 // Nothing reaches Base mainnet: the in-process network forks it locally. No key
-// is written anywhere; the signers are Hardhat's local accounts. Needs the
-// enterprise submodule (EscrowFactory).
+// is written anywhere; the signers are Hardhat's local accounts.
 
 const FACTORY_ABI = ['function createProxyWithNonce(address _singleton, bytes initializer, uint256 saltNonce) returns (address proxy)'];
 const SAFE_ABI = [
