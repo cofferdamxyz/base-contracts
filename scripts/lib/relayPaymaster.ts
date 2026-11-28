@@ -50,17 +50,36 @@ export function relayPaymasterMaxCost(value: string | undefined, o: { mainnet: b
  * Why `relayer` may not be the paymaster's relayer, or null. Never the owner
  * (the Safe), never the deployer (decision 0017: the hardware wallet is never
  * the relayer), never the CofferdamDev hot wallet on chain 8453, and an EOA:
- * `tx.origin` is never a contract (an EIP-7702 delegation, code 0xef0100…, is
- * an EOA).
+ * a plain EOA with no code: `tx.origin` is never a contract, and an EIP-7702
+ * delegation (code 0xef0100…) is refused too, as for every hot key
+ * (`hotKeyCodeRefusal`): a delegated key runs its delegate's code for whoever
+ * calls it, and the relayer, a registrar or an attester only ever signs.
  */
 export function relayerRefusal(relayer: string, o: { owner: string; deployer: string; mainnet: boolean; code: string }): string | null {
   if (!/^0x[0-9a-fA-F]{40}$/.test(relayer) || /^0x0{40}$/.test(relayer)) return `The relayer ${relayer} is not a non-zero address`;
   if (same(relayer, o.owner)) return `The relayer ${relayer} is the owner`;
   if (o.mainnet && same(relayer, o.deployer)) return `The relayer ${relayer} is the deployer: the Ledger is never the relayer (decision 0017)`;
   if (o.mainnet && same(relayer, DEV_KEY_EXCEPTION.signer)) return `The relayer ${relayer} is the CofferdamDev hot wallet: never on Base mainnet`;
-  const code = o.code.toLowerCase();
-  if (code !== '0x' && !code.startsWith('0xef0100')) return `The relayer ${relayer} is a contract: tx.origin is always an EOA`;
-  return null;
+  return hotKeyCodeRefusal('The relayer', relayer, o.code);
+}
+
+/** EIP-7702's delegation designator, the code of an EOA that delegated. */
+export const EIP7702_PREFIX = '0xef0100';
+
+/**
+ * Why a hot key (the relayer, a handle registrar, a ceremony attester) at
+ * `address` may not take its role given its `code`, or null: a plain EOA only.
+ * A contract cannot sign as an EOA, and an EIP-7702 delegated EOA runs its
+ * delegate's code for any caller, so neither is ever a hot key. The CDP
+ * accounts are plain EOAs; one that turns up delegated has been tampered with.
+ */
+export function hotKeyCodeRefusal(role: string, address: string, code: string): string | null {
+  const c = code.toLowerCase();
+  if (c === '0x') return null;
+  if (c.startsWith(EIP7702_PREFIX)) {
+    return `${role} ${address} carries an EIP-7702 delegation (to 0x${c.slice(EIP7702_PREFIX.length, EIP7702_PREFIX.length + 40)}): a hot key is a plain EOA, never delegated`;
+  }
+  return `${role} ${address} is a contract: a hot key is a plain EOA`;
 }
 
 /**

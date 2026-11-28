@@ -107,7 +107,8 @@ describe('CofferdamRelayPaymaster settings (scripts/lib/relayPaymaster.ts)', fun
   it('refuses a relayer that is the owner, the Ledger or the dev wallet on mainnet, a contract, or zero', function () {
     const ok = { owner: SAFE, deployer: A, mainnet: true, code: '0x' };
     expect(relayerRefusal(B, ok)).to.equal(null);
-    expect(relayerRefusal(B, { ...ok, code: '0xef0100' + 'ab'.repeat(20) })).to.equal(null); // an EIP-7702 EOA
+    // A hot key is a plain EOA: an EIP-7702 delegation is refused, named as such.
+    expect(relayerRefusal(B, { ...ok, code: '0xef0100' + 'ab'.repeat(20) })).to.match(/carries an EIP-7702 delegation \(to 0xabab/);
     expect(relayerRefusal(SAFE, ok)).to.match(/is the owner/);
     expect(relayerRefusal(A, ok)).to.match(/Ledger is never the relayer/);
     expect(relayerRefusal(A, { ...ok, mainnet: false })).to.equal(null); // a local run defaults to the deployer

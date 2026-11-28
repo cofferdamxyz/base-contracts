@@ -181,7 +181,7 @@ describe('deploy-handle-anchor on Base mainnet (scripts/lib/handleAnchorMainnet.
     await refused(run({ HANDLE_REGISTRARS: SAFE }), /is the Safe that owns the anchor/);
     const counter = await (await ethers.getContractFactory('MockCounter', deployer)).deploy();
     await counter.waitForDeployment();
-    await refused(run({ HANDLE_REGISTRARS: `${CDP},${await counter.getAddress()}` }), /has code/);
+    await refused(run({ HANDLE_REGISTRARS: `${CDP},${await counter.getAddress()}` }), /is a contract: a hot key is a plain EOA/);
 
     // Only the counter above was sent.
     expect(await ethers.provider.getTransactionCount(deployer.address)).to.equal(nonce + 1);

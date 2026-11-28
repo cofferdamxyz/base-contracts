@@ -17,7 +17,7 @@ import { readSafeFacts } from './safeFacts';
 import { ANCHOR_SAFE_ACTIONS, AnchorSafeAction, anchorCall, isAnchorSafeAction } from './handleAnchor';
 import { HANDLE_ANCHOR_EXEC_ABI } from './handleAnchorExec';
 import { zkpCircuitsVersion } from './identity';
-import { RELAY_PAYMASTER, parseWei, relayPaymasterMaxCost, relayerRefusal } from './relayPaymaster';
+import { RELAY_PAYMASTER, hotKeyCodeRefusal, parseWei, relayPaymasterMaxCost, relayerRefusal } from './relayPaymaster';
 import { ADAPTER_CONTRACT, type AdapterKind, activationRefusal, adapterKeyForVersion, parseAllowed, reproposalRefusal } from './safe';
 
 // ── The Safe transaction (Safe v1.4.1, EIP-712) ─────────────────────────────
@@ -586,16 +586,18 @@ async function anchorSafeCall(ctx: BuildContext, action: AnchorSafeAction): Prom
   }
   if (action === 'anchor-registrar-schedule' || action === 'anchor-registrar-add') {
     // As the anchor's deploy checks its constructor's registrars: never the Ledger, the dev wallet,
-    // the relayer, the Safe or one of its owners, or a contract (a 7702-delegated EOA allowed).
+    // the relayer, the Safe or one of its owners, a contract, or a 7702-delegated EOA.
     const registrar = call.args[0] as string;
     const code = await ctx.provider.getCode(registrar);
+    const codeRefused = hotKeyCodeRefusal('The registrar', registrar, code);
+    if (codeRefused) throw new Error(codeRefused);
     const refused = registrarRefusal({
       registrar,
       deployer: ctx.env.LEDGER_ADDRESS?.trim() || ethers.ZeroAddress,
       safe: ctx.safe,
       safeOwners: ctx.safeFacts.owners,
       relayers: await knownRelayers(ctx),
-      registrarHasCode: code !== '0x' && !code.toLowerCase().startsWith(EIP7702_PREFIX),
+      registrarHasCode: code !== '0x',
     });
     if (refused) throw new Error(refused);
     if (ctx.chainId === 8453n && (await knownRelayers(ctx)).length === 0) {
@@ -679,12 +681,10 @@ export const MODULE_REGISTRY_PROPOSE_ABI = [
   'function acceptOwnership()',
 ];
 
-/** EIP-7702's delegation designator: an EOA that delegated its code is still an EOA. */
-const EIP7702_PREFIX = '0xef0100';
 
 /**
  * Why `attester` may not be listed by the Safe, or null: an EOA (the CDP
- * account; a 7702-delegated EOA allowed), never the Safe, one of its owners,
+ * account, never delegated under EIP-7702), never the Safe, one of its owners,
  * the deployer Ledger or the M2 dev wallet. A Safe signer as attester would
  * let one hardware wallet co-sign ceremonies with no second signature.
  */
@@ -698,7 +698,8 @@ export function attesterRefusal(
   if (o.owners.some((x) => same(x, attester))) return `ATTESTER ${attester} is an owner of the Safe: a Safe signer is never an attester`;
   if (o.deployer && same(o.deployer, attester)) return `ATTESTER ${attester} is the deployer (the Ledger)`;
   if (same(attester, SAFE_V141_DEV_SIGNER)) return `ATTESTER ${attester} is the M2 dev wallet`;
-  if (o.code !== '0x' && !o.code.toLowerCase().startsWith(EIP7702_PREFIX)) return `ATTESTER ${attester} is a contract: the attester is an EOA (the CDP account)`;
+  const codeRefused = hotKeyCodeRefusal('ATTESTER', attester, o.code);
+  if (codeRefused) return codeRefused;
   return null;
 }
 
