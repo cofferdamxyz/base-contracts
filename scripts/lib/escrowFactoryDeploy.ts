@@ -95,7 +95,7 @@ export async function deployOwnedEscrowFactory(o: {
         );
       }
       throw new Error(
-        `${ESCROW_FACTORY} ${address} was deployed but NOT transferred to ${owner}: it is still owned by the deployer ${deployer}. Do not record or use it; deploy again. (${why})`,
+        `${ESCROW_FACTORY} ${address} was deployed, and its transfer to ${owner} was refused or never sent: it is most likely still owned by the deployer ${deployer}. Read owner() of ${address} first; the script recorded nothing, so do not use it, and deploy again. (${why})`,
       );
     }
   }

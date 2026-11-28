@@ -164,6 +164,8 @@ async function deployOffMainnet(chainId: bigint) {
     escrowAddr = await runDemo(chainId, deployer, factoryAddr, usdcAddr, isTestnet);
   } else {
     console.log('Demo skipped: the factory is owned by', owner);
+    const stale = recorded(network.name, chainId, 'CofferdamSpotEscrow');
+    if (stale) console.log(`Note: the file still records CofferdamSpotEscrow ${stale}, the sample escrow of an earlier factory, not of this one.`);
   }
 
   // 5. Persist addresses to deployments/<network>.json (merge with any
