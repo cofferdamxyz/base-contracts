@@ -449,6 +449,28 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
     expect(await registry.adapterReadyAt(copy)).to.equal(0n);
   });
 
+  it("runs the escrow factory's owner actions through the same path: revoke the Ledger, callers, tokens", async function () {
+    const c = await setup();
+    const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+    const factory = await (await ethers.getContractFactory('EscrowFactory')).deploy([USDC]);
+    await (await factory.transferOwnership(c.safe)).wait(); // deploy-escrow.ts's same-run hand-over
+    const ctx = { ...c, recorded: { ...c.recorded, EscrowFactory: { address: await factory.getAddress() } } } as unknown as Ctx;
+    // The deployer stays authorized after the hand-over: the Safe revokes it.
+    expect(await factory.authorizedCallers(c.deployer.address)).to.equal(true);
+    await proposeAndExecute(ctx, 'escrow-revoke', { CALLER: c.deployer.address });
+    expect(await factory.authorizedCallers(c.deployer.address)).to.equal(false);
+    await rejects(proposeAndExecute(ctx, 'escrow-authorize', { CALLER: c.owners[0].address }), /owner of the Safe/);
+    await proposeAndExecute(ctx, 'escrow-authorize', { CALLER: c.newRelayer.address });
+    expect(await factory.authorizedCallers(c.newRelayer.address)).to.equal(true);
+    await proposeAndExecute(ctx, 'escrow-disallow-token', { TOKEN: USDC });
+    expect(await factory.allowedTokens(USDC)).to.equal(false);
+    await rejects(proposeAndExecute(ctx, 'escrow-allow-token', { TOKEN: c.attacker.address }), /has no code/);
+    await proposeAndExecute(ctx, 'escrow-allow-token', { TOKEN: USDC });
+    expect(await factory.allowedTokens(USDC)).to.equal(true);
+    // Single-step ownership: only to another company-shaped Safe, never an EOA.
+    await rejects(proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: c.attacker.address }), /NEW_SAFE/);
+  });
+
   it("read-back refuses an execution that is not the proposal's, and an effect that does not hold", async function () {
     const c = await setup();
     const { proposal, receipt } = await proposeAndExecute(c, 'paymaster-pause', {});

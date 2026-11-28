@@ -44,6 +44,7 @@ describe('safe-propose (scripts/lib/safeProposal.ts)', function () {
     expect(actionTarget('set-test-account').key).to.equal('CofferdamIdentityRegistry');
     expect(actionTarget('ceremony-attester-remove')).to.deep.equal({ key: 'CofferdamCeremonyAttesterRegistry', env: 'CEREMONY_REGISTRY', safeKeys: ['CofferdamSafe'] });
     expect(actionTarget('module-allow')).to.deep.equal({ key: 'CofferdamModuleRegistry', env: 'MODULE_REGISTRY', safeKeys: ['CofferdamSafe'] });
+    expect(actionTarget('escrow-revoke')).to.deep.equal({ key: 'EscrowFactory', env: 'ESCROW_FACTORY', safeKeys: ['CofferdamSafe'] });
   });
 
   it('lists only an EOA attester that is none of the Safe, its owners, the deployer or the dev wallet', function () {

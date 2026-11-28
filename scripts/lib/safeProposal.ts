@@ -275,6 +275,12 @@ export const CEREMONY_SAFE_ACTIONS = [
   'ceremony-transfer-ownership',
   'ceremony-accept-ownership',
 ] as const;
+/**
+ * EscrowFactory (the private enterprise module): its callers and tokens, and its
+ * single-step ownership. `escrow-revoke` of the Ledger follows the mainnet
+ * deploy, whose constructor authorizes the deployer (deploy-escrow.ts).
+ */
+export const ESCROW_SAFE_ACTIONS = ['escrow-authorize', 'escrow-revoke', 'escrow-allow-token', 'escrow-disallow-token', 'escrow-transfer-ownership'] as const;
 /** CofferdamModuleRegistry: allow or disallow an authority module; its two-step ownership. */
 export const MODULE_SAFE_ACTIONS = ['module-allow', 'module-disallow', 'module-transfer-ownership', 'module-accept-ownership'] as const;
 /** What safe-propose.ts takes. safe-exec's drills are two transactions each: propose their steps one by one. */
@@ -284,6 +290,7 @@ export const PROPOSE_ACTIONS = [
   ...PAYMASTER_SAFE_ACTIONS,
   ...CEREMONY_SAFE_ACTIONS,
   ...MODULE_SAFE_ACTIONS,
+  ...ESCROW_SAFE_ACTIONS,
 ] as const;
 export type ProposeAction = (typeof PROPOSE_ACTIONS)[number];
 
@@ -307,6 +314,7 @@ export function actionTarget(action: ProposeAction): { key: string; env: string;
     return { key: 'CofferdamCeremonyAttesterRegistry', env: 'CEREMONY_REGISTRY', safeKeys: ['CofferdamSafe'] };
   }
   if ((MODULE_SAFE_ACTIONS as readonly string[]).includes(action)) return { key: 'CofferdamModuleRegistry', env: 'MODULE_REGISTRY', safeKeys: ['CofferdamSafe'] };
+  if ((ESCROW_SAFE_ACTIONS as readonly string[]).includes(action)) return { key: 'EscrowFactory', env: 'ESCROW_FACTORY', safeKeys: ['CofferdamSafe'] };
   return { key: 'CofferdamIdentityRegistry', env: 'IDENTITY_REGISTRY', safeKeys: ['CofferdamSafe'] };
 }
 
@@ -412,6 +420,7 @@ export async function buildSafeCall(ctx: BuildContext): Promise<SafeCall> {
   if ((CEREMONY_SAFE_ACTIONS as readonly string[]).includes(ctx.action) || (MODULE_SAFE_ACTIONS as readonly string[]).includes(ctx.action)) {
     return registryListCall(ctx);
   }
+  if ((ESCROW_SAFE_ACTIONS as readonly string[]).includes(ctx.action)) return escrowFactoryCall(ctx);
   return identityCall(ctx);
 }
 
@@ -717,6 +726,82 @@ async function registryListCall(ctx: BuildContext): Promise<SafeCall> {
       ]);
   }
   throw new Error(`Not a registry action: ${ctx.action}`);
+}
+
+export const ESCROW_FACTORY_PROPOSE_ABI = [
+  'function owner() view returns (address)',
+  'function authorizedCallers(address) view returns (bool)',
+  'function allowedTokens(address) view returns (bool)',
+  'function authorize(address _caller)',
+  'function revoke(address _caller)',
+  'function allowToken(address _token)',
+  'function disallowToken(address _token)',
+  'function transferOwnership(address _newOwner)',
+];
+const ERC20_META_ABI = ['function decimals() view returns (uint8)', 'function symbol() view returns (string)'];
+
+async function escrowFactoryCall(ctx: BuildContext): Promise<SafeCall> {
+  const iface = new ethers.Interface(ESCROW_FACTORY_PROPOSE_ABI);
+  const f = new ethers.Contract(ctx.target, ESCROW_FACTORY_PROPOSE_ABI, ctx.provider);
+  const owner: string = await f.owner();
+  if (!same(owner, ctx.safe)) throw new Error(`The escrow factory ${ctx.target} is owned by ${owner}, not the Safe ${ctx.safe}`);
+  const c = (label: string, fn: string, args: unknown[], value: unknown) => callCheck(label, ctx.target, iface, fn, args, 'eq', value);
+  const call = (fn: string, args: unknown[], describe: string, checks: ReadbackCheck[], notes: string[] = []): SafeCall => ({
+    to: ctx.target,
+    value: 0n,
+    data: iface.encodeFunctionData(fn, args),
+    describe,
+    checks,
+    notes,
+  });
+  switch (ctx.action) {
+    case 'escrow-authorize':
+    case 'escrow-revoke': {
+      const caller = envAddress(ctx.env, 'CALLER');
+      const authorize = ctx.action === 'escrow-authorize';
+      if ((await f.authorizedCallers(caller)) === authorize) throw new Error(`${caller} is ${authorize ? 'authorized' : 'not authorized'} already`);
+      if (authorize && ctx.safeFacts.owners.some((o) => same(o, caller))) {
+        throw new Error(`CALLER ${caller} is an owner of the Safe: a Safe signer never creates escrows on its own`);
+      }
+      return call(
+        authorize ? 'authorize' : 'revoke',
+        [caller],
+        `${authorize ? 'authorize' : 'revoke'}(${caller}): ${authorize ? 'may' : 'may no longer'} create escrows`,
+        [c('authorizedCallers', 'authorizedCallers', [caller], authorize)],
+        authorize ? ['An authorized caller creates escrows; it never moves funds'] : [],
+      );
+    }
+    case 'escrow-allow-token':
+    case 'escrow-disallow-token': {
+      const token = envAddress(ctx.env, 'TOKEN');
+      const allow = ctx.action === 'escrow-allow-token';
+      if ((await f.allowedTokens(token)) === allow) throw new Error(`${token} is ${allow ? 'allowed' : 'not allowed'} already`);
+      let what = token;
+      if (allow) {
+        if ((await ctx.provider.getCode(token)) === '0x') throw new Error(`TOKEN ${token} has no code`);
+        const t = new ethers.Contract(token, ERC20_META_ABI, ctx.provider);
+        const decimals: bigint = await t.decimals();
+        const symbol: string = await t.symbol().catch(() => '?');
+        what = `${symbol} (${decimals} decimals) at ${token}`;
+      }
+      return call(
+        allow ? 'allowToken' : 'disallowToken',
+        [token],
+        `${allow ? 'allowToken' : 'disallowToken'}(${what})`,
+        [c('allowedTokens', 'allowedTokens', [token], allow)],
+        allow ? ['Check the token on every signer\'s screen: escrows in it pay out in it'] : ['Existing escrows in this token are unaffected'],
+      );
+    }
+    case 'escrow-transfer-ownership': {
+      const next = envAddress(ctx.env, 'NEW_SAFE');
+      const refused = await nomineeRefusal(ctx, next);
+      if (refused) throw new Error(refused);
+      return call('transferOwnership', [next], `transferOwnership(${next}) of the escrow factory: SINGLE-STEP, the new Safe owns it at once`, [c('owner', 'owner', [], next)], [
+        'EscrowFactory has no two-step transfer: a wrong address loses the factory for good. Check NEW_SAFE on every signer\'s screen',
+      ]);
+    }
+  }
+  throw new Error(`Not an escrow factory action: ${ctx.action}`);
 }
 
 /** Which adapter contract is at `address`: the pepper's answers `vkeyHashes()`. */

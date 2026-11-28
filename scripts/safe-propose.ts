@@ -54,10 +54,13 @@ import {
 //                 ceremony-accept-ownership (SAFE_ADDRESS the new Safe);
 //                 CofferdamModuleRegistry's: module-allow / module-disallow (MODULE),
 //                 module-transfer-ownership (NEW_SAFE), module-accept-ownership
+//                 EscrowFactory's: escrow-authorize / escrow-revoke (CALLER; revoke the Ledger after
+//                 the mainnet deploy), escrow-allow-token / escrow-disallow-token (TOKEN),
+//                 escrow-transfer-ownership (NEW_SAFE; single-step)
 //   SAFE_ADDRESS  default the generation's recorded Safe (CofferdamHandleAnchorSafe, else
 //                 CofferdamSafe, for anchor-*); an acceptance names the new Safe
 //   SAFE_NONCE    default the Safe's current nonce; a later one when proposals are queued
-//   IDENTITY_REGISTRY, HANDLE_ANCHOR, RELAY_PAYMASTER, CEREMONY_REGISTRY, MODULE_REGISTRY
+//   IDENTITY_REGISTRY, HANDLE_ANCHOR, RELAY_PAYMASTER, CEREMONY_REGISTRY, MODULE_REGISTRY, ESCROW_FACTORY
 //                 default the generation's recorded contract
 //
 // A new circuits version's adapter copy is the deployer's transaction, not the
