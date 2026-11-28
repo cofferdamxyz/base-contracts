@@ -485,6 +485,10 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
     // A dev-key exception variable never relaxes the single-step transfer's check.
     const twoOfTwo = await createSafe([c.spares[0].address, c.spares[1].address], 2, `two:${ethers.hexlify(ethers.randomBytes(4))}`);
     await rejects(proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: twoOfTwo }), /NEW_SAFE/);
+    await rejects(
+      proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: twoOfTwo, MAINNET_DEV_KEY_EXCEPTION: 'zkp-test-1', GENERATION: 'zkp-test-1' }),
+      /NEW_SAFE/,
+    );
     // To another company-shaped Safe it goes through, at once.
     const next = await createSafe(c.spares.map((s) => s.address), 2, `escrow-next:${ethers.hexlify(ethers.randomBytes(4))}`);
     await proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: next });
