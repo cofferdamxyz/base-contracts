@@ -126,7 +126,11 @@ async function main() {
 //                       generation's CofferdamRelayPaymaster's, RELAYER_ADDRESS), the
 //                       Safe or one of its owners, or a contract
 //   HANDLE_ANCHOR_SAFE, REGISTRY_OWNER   optional: may only repeat the recorded CofferdamSafe
-//   RELAYER_ADDRESS     optional: refused as a registrar, beside the recorded relayer
+//   RELAYER_ADDRESS     refused as a registrar, beside the generation's relay paymaster's
+//                       relayer; required when the generation records no relay paymaster
+//   HANDLE_ANCHOR_EXPECTED_ADDRESS   optional: the address the CDP registrar policy
+//                       pins (the dry run prints it); refused when the deploy would
+//                       create another (the Ledger sent in between)
 //   DRY_RUN=1           the checks, the anchor's predicted address and a gas
 //                       estimate; nothing sent (the Ledger signs nothing)
 //
@@ -154,7 +158,10 @@ async function mainnet(chainId: bigint) {
   // The plane's relayer may never be a registrar: the generation's relay paymaster's, and RELAYER_ADDRESS.
   const relayers: string[] = [];
   const paymaster = recorded[RELAY_PAYMASTER]?.address;
-  if (paymaster && (await ethers.provider.getCode(paymaster)) !== '0x') {
+  if (paymaster) {
+    if ((await ethers.provider.getCode(paymaster)) === '0x') {
+      throw new Error(`The generation records ${RELAY_PAYMASTER} at ${paymaster}, which has no code on this chain: wrong RPC or wrong GENERATION`);
+    }
     const relayer: string = await new ethers.Contract(paymaster, ['function relayer() view returns (address)'], ethers.provider).relayer();
     console.log(`  the generation's relay paymaster's relayer: ${relayer}`);
     relayers.push(relayer);
@@ -164,6 +171,7 @@ async function mainnet(chainId: bigint) {
     if (!ethers.isAddress(relayerEnv)) throw new Error(`RELAYER_ADDRESS ${relayerEnv} is not an address`);
     relayers.push(relayerEnv);
   }
+  // At least one relayer is required (deployHandleAnchorMainnet refuses an empty list).
 
   const factory = await ethers.getContractFactory('CofferdamHandleAnchor', deployer);
   const deployed = await deployHandleAnchorMainnet({
@@ -191,7 +199,7 @@ async function mainnet(chainId: bigint) {
     [
       '\nNext:',
       deployed.registrars.length < 2
-        ? `  standby:  no standby registrar listed; through the company Safe: ${standbyScheduleCommand()}, then anchor-registrar-add after ${deployed.delays.safeDelay} s`
+        ? `  standby:  no standby registrar listed; through the company Safe: ${standbyScheduleCommand(process.env.GENERATION!.trim())}, then anchor-registrar-add after ${deployed.delays.safeDelay} s`
         : `  standby:  ${deployed.registrars[1]} is listed from the first block; keep its key sealed, never on a Worker (cdp-setup.md, question C)`,
       `  verify:   GENERATION=${process.env.GENERATION} DEPLOYER=${deployed.deployer} VERIFY_KEYS=CofferdamHandleAnchor yarn verify:base`,
       '  CDP:      the handle-registrar policy pins this anchor (scripts/cdp/setup.mjs apply, then simulate)',

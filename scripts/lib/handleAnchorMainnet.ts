@@ -159,7 +159,11 @@ export async function deployHandleAnchorMainnet(o: {
   /** The generation's recorded CofferdamSafe and CofferdamHandleAnchorSafe. */
   recorded: { safe?: string; anchorSafe?: string; anchor?: string };
   readSafe: (address: string) => Promise<SafeFacts | null>;
-  /** Keys a registrar may never be: the plane's relayer (the relay paymaster's, RELAYER_ADDRESS). */
+  /**
+   * Keys a registrar may never be: the plane's relayer (the generation's relay
+   * paymaster's, RELAYER_ADDRESS). At least one: on mainnet the relayer and
+   * the registrar are both CDP accounts, so the check never passes empty.
+   */
   relayers: string[];
   dryRun?: boolean;
   /** Called once the deploy mines, before the read-back, so the anchor is recorded even when a read fails. */
@@ -180,6 +184,14 @@ export async function deployHandleAnchorMainnet(o: {
   if (o.recorded.anchor) {
     throw new Error(`The generation already records CofferdamHandleAnchor at ${o.recorded.anchor}: a mainnet generation is deployed once`);
   }
+
+  if (o.relayers.length === 0) {
+    throw new Error(
+      "No relayer to refuse as a registrar: on Base mainnet set RELAYER_ADDRESS (the CDP relayer account) or deploy the generation's CofferdamRelayPaymaster first",
+    );
+  }
+  const expected = o.env.HANDLE_ANCHOR_EXPECTED_ADDRESS?.trim();
+  if (expected && !ethers.isAddress(expected)) throw new Error(`HANDLE_ANCHOR_EXPECTED_ADDRESS ${expected} is not an address`);
 
   const deployer = ethers.getAddress(await o.deployer.getAddress());
   const delays = mainnetAnchorDelaysFrom(o.env);
@@ -207,6 +219,12 @@ export async function deployHandleAnchorMainnet(o: {
   log('  listed by the constructor, a registrar is trusted at once, without the Safe\'s 72 hours: the CDP account only after scripts/cdp/setup.mjs simulate passed');
   for (const key of Object.keys(delays) as (keyof HandleAnchorDelays)[]) log(`  ${key}: ${delays[key]} s`);
   log(`  the anchor's address at the deployer's nonce ${nonce}: ${predicted} (the CDP registrar policy pins it)`);
+  if (expected && !same(expected, predicted)) {
+    throw new Error(
+      `HANDLE_ANCHOR_EXPECTED_ADDRESS ${expected} is not the address this deploy creates (${predicted}, the deployer's nonce ${nonce}): the deployer has sent since the policy was made; re-pin the CDP policy and simulate again`,
+    );
+  }
+  if (!expected) log('  HANDLE_ANCHOR_EXPECTED_ADDRESS unset: the address above is not checked against the CDP policy');
 
   const args = [safe, delays.changeDelay, delays.freezeDuration, delays.quarantine, delays.safeDelay, registrars] as const;
   if (o.dryRun) {
@@ -258,6 +276,6 @@ export function recordHandleAnchorMainnet(file: string, d: HandleAnchorMainnetDe
 }
 
 /** The Safe's proposal that lists the standby registrar after the deploy, when it was not in the constructor. */
-export function standbyScheduleCommand(): string {
-  return 'SAFE_ACTION=anchor-registrar-schedule REGISTRAR=<the sealed standby registrar> yarn safe:propose:base';
+export function standbyScheduleCommand(generation: string): string {
+  return `GENERATION=${generation} SAFE_ACTION=anchor-registrar-schedule REGISTRAR=<the sealed standby registrar> yarn safe:propose:base`;
 }

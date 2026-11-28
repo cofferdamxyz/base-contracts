@@ -130,7 +130,13 @@ describe('deploy-handle-anchor on Base mainnet (scripts/lib/handleAnchorMainnet.
     expect(out).to.match(/without the Safe's 72 hours/);
     expect(out).to.match(/safeDelay: 259200 s/);
     expect(out).to.match(/DRY RUN: the deploy would take about \d+ gas; nothing sent/);
-    expect(standbyScheduleCommand()).to.equal('SAFE_ACTION=anchor-registrar-schedule REGISTRAR=<the sealed standby registrar> yarn safe:propose:base');
+    expect(out).to.match(/HANDLE_ANCHOR_EXPECTED_ADDRESS unset/);
+    expect(standbyScheduleCommand('prod-1')).to.equal(
+      'GENERATION=prod-1 SAFE_ACTION=anchor-registrar-schedule REGISTRAR=<the sealed standby registrar> yarn safe:propose:base',
+    );
+    // The address the CDP policy pins, checked before sending.
+    const predicted = ethers.getCreateAddress({ from: deployer.address, nonce });
+    expect(await run({ HANDLE_REGISTRARS: CDP, HANDLE_ANCHOR_EXPECTED_ADDRESS: predicted.toLowerCase() })).to.equal(null);
   });
 
   it('refuses before anything is sent: the chain, the dev-key exception, a recorded anchor, the owner, the registrars', async function () {
@@ -148,6 +154,11 @@ describe('deploy-handle-anchor on Base mainnet (scripts/lib/handleAnchorMainnet.
     // Sepolia's delays, or no registrar.
     await refused(run({ ...env, HANDLE_FREEZE_SECONDS: '1800' }), /freezeDuration 1800/);
     await refused(run({}), /HANDLE_REGISTRARS is required/);
+    // No relayer known: the registrar's relayer check would pass empty.
+    await refused(run(env, { relayers: [] }), /No relayer to refuse/);
+    // The deploy would not create the address the CDP policy pins.
+    await refused(run({ ...env, HANDLE_ANCHOR_EXPECTED_ADDRESS: RELAYER }), /is not the address this deploy creates/);
+    await refused(run({ ...env, HANDLE_ANCHOR_EXPECTED_ADDRESS: 'anchor' }), /not an address/);
     // The owner: recorded, the company Safe's shape, the deployer among its owners.
     await refused(run(env, { recorded: {} }), /records no CofferdamSafe/);
     await refused(run(env, withSafe(null)), /not a Safe on this chain/);
