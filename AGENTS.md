@@ -27,7 +27,9 @@ encoding live in the workspace: `docs/architecture/contracts.md` and
   any ABI change.
 - Every test runs in any clone and in CI (`.github/workflows/ci.yml`: `yarn
   compile`, `yarn test`, `yarn typecheck`); the fork suites (`test/fork/`)
-  need `BASE_FORK=1` and run on the Mac (`yarn test:fork*`).
+  need `BASE_FORK=1` and run on the Mac (`yarn test:fork*`). A clone from
+  before the merge keeps the old submodule's `contracts/enterprise/`;
+  `hardhat.config.ts` refuses to start until that directory is removed.
 - Escrows: a company's own escrow comes as a pull request under
   `CONTRIBUTING.md` (decision 0108 rule 10) and is reviewed at the High tier.
   Any source change, a comment included, changes an escrow's runtime code hash
