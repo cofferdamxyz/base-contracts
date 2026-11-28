@@ -7,9 +7,7 @@ This file covers every pull request. Its second half covers the case it was writ
 ## Every pull request
 
 - **Sign off every commit** under the [Developer Certificate of Origin](https://developercertificate.org/): `git commit -s`, which adds `Signed-off-by: Your Name <you@example.com>`. It certifies that you wrote the change, or have the right to submit it, under the licence of the files it touches. A commit without it is not merged.
-- **Licence.** Every new file carries an SPDX header. New contracts, scripts and tests are `MIT`, the licence of the public core.
-  - The escrow and company contracts (`contracts/escrow/`, `contracts/company/`, `contracts/treasury/`, `contracts/wallet/`, `cli/enterprise/`) are under `LICENSE-ENTERPRISE` until Cofferdam rules on their licence (workspace decision 0109).
-  - A new escrow of your own is a new MIT file that does not copy them.
+- **Licence.** Every new file carries an SPDX header, `MIT`, the repository's licence ([`LICENSE`](LICENSE)); your contribution is licensed under it.
 - **Toolchain.**
   - yarn only, never `npm install`.
   - Solidity `0.8.28` exactly (`pragma solidity 0.8.28;`); the Hardhat config compiles with `viaIR` and the `cancun` EVM.

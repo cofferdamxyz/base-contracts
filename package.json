@@ -2,7 +2,7 @@
   "name": "cofferdam-base-contracts",
   "version": "0.1.0",
   "private": true,
-  "license": "(MIT OR PROPRIETARY)",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "Cofferdam Inc.",
   "homepage": "https://github.com/cofferdamxyz/base-contracts#readme",
   "repository": {
@@ -12,7 +12,7 @@
   "bugs": {
     "url": "https://github.com/cofferdamxyz/base-contracts/issues"
   },
-  "description": "Cofferdam onchain contracts for Base: ERC-4337 account abstraction, passkey authority, identity registries, handles, escrows and company registries. MIT, except the escrow and company contracts (LICENSE-ENTERPRISE) until workspace decision 0109 is ruled.",
+  "description": "Cofferdam onchain contracts for Base: ERC-4337 account abstraction, passkey authority, identity registries, handles, escrows and company registries. MIT (LICENSE), with two vendored files under their own licences.",
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",

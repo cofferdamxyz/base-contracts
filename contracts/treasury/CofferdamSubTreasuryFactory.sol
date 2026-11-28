@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: PROPRIETARY
+// SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
 /// @title CofferdamSubTreasuryFactory — role-bound sub-treasuries (P2)

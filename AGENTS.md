@@ -16,8 +16,7 @@ registries (`contracts/company/`), two never-deployed skeletons
 (`contracts/treasury/`, `contracts/wallet/`) and their CLI (`cli/enterprise/`).
 Those were the private submodule `cofferdamxyz/enterprise-contracts` until
 they were merged here with their history (workspace decision 0109, which
-amends decision 0002); they stay under `LICENSE-ENTERPRISE` until the founder
-rules on the licence. Hardhat with TypeScript tests. Design and the byte-level
+amends decision 0002), under MIT like the core (the root `LICENSE`). Hardhat with TypeScript tests. Design and the byte-level
 encoding live in the workspace: `docs/architecture/contracts.md` and
 `docs/architecture/account-encoding.md`.
 

@@ -1,6 +1,6 @@
 # base-contracts
 
-Cofferdam's smart contracts on Base. The public core is the ERC-4337 account layer — `CofferdamAccount4337` behind the CREATE2 `CofferdamAccountFactory4337`, with tiered authority modules (High passkey, Partner passkey, Managed session key), co-signed ceremonies, probation for new device keys and hard recovery — plus the Self.xyz registries that bind a passport nullifier to an account (Base Sepolia), and the provider-agnostic identity registry that replaces them on Base mainnet with ZKPassport proofs (workspace decision 0080; only the throwaway test generation `zkp-test-1` is live on Base mainnet, deployed 2026-11-15 under the M2 dev-key exception, see Deploy). The escrows and the company registries are here too (`contracts/escrow/`, `contracts/company/`): they were the private submodule `cofferdamxyz/enterprise-contracts` until it was merged in with its history (workspace decision 0109), and they stay under `LICENSE-ENTERPRISE` until that decision rules on the licence. Accounts are not upgradeable: a change to the account or the factory is a new generation with new addresses, and moving funds between generations is a user-signed migration (workspace decision 0025; the SDK generation table and sponsored move come first, an on-chain successor and sweep before mainnet).
+Cofferdam's smart contracts on Base. The public core is the ERC-4337 account layer — `CofferdamAccount4337` behind the CREATE2 `CofferdamAccountFactory4337`, with tiered authority modules (High passkey, Partner passkey, Managed session key), co-signed ceremonies, probation for new device keys and hard recovery — plus the Self.xyz registries that bind a passport nullifier to an account (Base Sepolia), and the provider-agnostic identity registry that replaces them on Base mainnet with ZKPassport proofs (workspace decision 0080; only the throwaway test generation `zkp-test-1` is live on Base mainnet, deployed 2026-11-15 under the M2 dev-key exception, see Deploy). The escrows and the company registries are here too (`contracts/escrow/`, `contracts/company/`): they were the private submodule `cofferdamxyz/enterprise-contracts` until it was merged in with its history (workspace decision 0109), under the same MIT licence as the core. Accounts are not upgradeable: a change to the account or the factory is a new generation with new addresses, and moving funds between generations is a user-signed migration (workspace decision 0025; the SDK generation table and sponsored move come first, an on-chain successor and sweep before mainnet).
 
 ## Layout
 
@@ -114,9 +114,9 @@ Split by directory; each file's SPDX header is authoritative:
 - `contracts/account/`, `auth/`, `registry/`, `self/`, `identity/`, `interfaces/`, `test/`: MIT.
 - `contracts/identity/zkpassport/ZKPassportSubVerifierChecks.sol`: Apache-2.0, ported from ZKPassport's `SubVerifier.sol` and `DateUtils.sol` with their notice and the changes listed.
 - `contracts/self/Verifier_vc_and_disclose.sol`: GPL-3.0, vendored from Self.xyz.
-- `contracts/escrow/`, `contracts/company/`, `contracts/treasury/`, `contracts/wallet/` and `cli/enterprise/`: proprietary, `LICENSE-ENTERPRISE` (formerly the private submodule's licence), until workspace decision 0109 rules on the licence.
+- `contracts/escrow/`, `contracts/company/`, `contracts/treasury/`, `contracts/wallet/` and `cli/enterprise/`: MIT since the merge (workspace decision 0109); proprietary before it, in the private repository.
 
-There is no root `LICENSE` file yet: the MIT grant rests on each file's SPDX header and on `package.json`.
+The root [`LICENSE`](LICENSE) is the MIT grant and names the two exceptions.
 
 ## Contributing
 
