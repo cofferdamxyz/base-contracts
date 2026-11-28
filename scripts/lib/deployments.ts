@@ -24,13 +24,50 @@ export function deploymentsPath(networkName: string, chainId: bigint): string {
   if (!generation || !/^[a-z0-9][a-z0-9-]{0,40}$/.test(generation)) {
     throw new Error('On Base mainnet set GENERATION (lowercase letters, digits and dashes, e.g. zkp-test-1): one deployments file per generation');
   }
+  if (generation === HANDLES_FILE_NAME) throw new Error(`GENERATION ${HANDLES_FILE_NAME} is reserved for the handle anchor's own file`);
   return path.join(DEPLOYMENTS_DIR, `${networkName}.${generation}.json`);
 }
 
-/** Read the deployments file, or `{}` when it does not exist yet. */
-export function readDeployments(networkName: string, chainId: bigint): Record<string, { address: string }> {
-  const file = deploymentsPath(networkName, chainId);
+/** The name of the handle anchor's own deployments file on Base mainnet. */
+export const HANDLES_FILE_NAME = 'handles';
+/** What the handle anchor's file holds: handles outlive account generations (the founder, 2026-11-28). */
+export const HANDLES_KEYS = ['CofferdamHandleAnchor', 'CofferdamHandleAnchorSafe'] as const;
+
+/**
+ * The handle anchor's own deployments file on Base mainnet (a fork included):
+ * `deployments/<network>.handles.json`. Handles outlive account generations,
+ * so the production anchor is recorded once, apart from any generation, and
+ * every generation's scripts read it (readDeployments).
+ */
+export function handlesDeploymentsPath(networkName: string): string {
+  return path.join(DEPLOYMENTS_DIR, `${networkName}.${HANDLES_FILE_NAME}.json`);
+}
+
+function readJson(file: string): Record<string, { address: string }> {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+}
+
+/**
+ * Read the deployments file, or `{}` when it does not exist yet. On Base
+ * mainnet the generation's file with the handle anchor's own file over it
+ * (HANDLES_KEYS), so every generation sees the one anchor; a generation file
+ * that records another anchor than the handles file is refused.
+ */
+export function readDeployments(networkName: string, chainId: bigint): Record<string, { address: string }> {
+  const generation = readJson(deploymentsPath(networkName, chainId));
+  if (chainId !== BASE_MAINNET_CHAIN_ID) return generation;
+  const handles = readJson(handlesDeploymentsPath(networkName));
+  const merged = { ...generation };
+  for (const key of HANDLES_KEYS) {
+    const h = handles[key]?.address;
+    if (!h) continue;
+    const g = generation[key]?.address;
+    if (g && g.toLowerCase() !== h.toLowerCase()) {
+      throw new Error(`The generation's file records ${key} at ${g}, the handles file at ${h}: one anchor serves every generation`);
+    }
+    merged[key] = handles[key];
+  }
+  return merged;
 }
 
 /**

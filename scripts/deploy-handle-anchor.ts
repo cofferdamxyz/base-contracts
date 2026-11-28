@@ -8,7 +8,7 @@ import {
   isLocalFork,
   readSafe,
 } from './lib/chain';
-import { deploymentsPath, readDeployments, refuseRecordedGeneration } from './lib/deployments';
+import { deploymentsPath, handlesDeploymentsPath, readDeployments, refuseRecordedGeneration } from './lib/deployments';
 import { DEV_KEY_EXCEPTION, devKeyExceptionRequested } from './lib/devKeyException';
 import { chainRefusal, deployHandleAnchor, planeEnvLines, recordHandleAnchor } from './lib/handleAnchorDeploy';
 import { deployHandleAnchorMainnet, mainnetAnchorSafeFrom, recordHandleAnchorMainnet, standbyScheduleCommand } from './lib/handleAnchorMainnet';
@@ -138,7 +138,9 @@ async function main() {
 // repeat them. HANDLE_REGISTRAR_ADDRESS and HANDLE_ANCHOR_REDEPLOY are refused.
 // Writes CofferdamHandleAnchor (address, txHash, blockNumber, deployer) and
 // CofferdamHandleAnchorSafe (the company Safe, which safe-propose.ts reads for
-// the anchor-* actions) into the generation's file, never replacing an entry.
+// the anchor-* actions) into the anchor's own file, deployments/base.handles.json
+// (baseFork.handles.json on a fork), never replacing an entry: handles outlive
+// account generations, and every generation's scripts read it (readDeployments).
 async function mainnet(chainId: bigint) {
   if (devKeyExceptionRequested()) {
     throw new Error(`CofferdamHandleAnchor deploys on Base mainnet through the Ledger only, never under the dev-key exception (${DEV_KEY_EXCEPTION.env})`);
@@ -148,7 +150,8 @@ async function mainnet(chainId: bigint) {
   console.log(`Deploying CofferdamHandleAnchor on ${network.name} (chain ${chainId}) from ${deployer.address}${dryRun ? ' (DRY RUN)' : ''}`);
   await assertMainnetSigner(deployer.address);
 
-  const file = deploymentsPath(network.name, chainId);
+  // The anchor's own file: handles outlive account generations (the founder, 2026-11-28).
+  const file = handlesDeploymentsPath(network.name);
   refuseRecordedGeneration(network.name, chainId, ['CofferdamHandleAnchor']);
   const recorded = readDeployments(network.name, chainId);
   const recordedSafes = { safe: recorded.CofferdamSafe?.address, anchorSafe: recorded.CofferdamHandleAnchorSafe?.address };
