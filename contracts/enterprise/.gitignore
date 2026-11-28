@@ -1,0 +1,18 @@
+# Compiled artifacts
+artifacts/
+cache/
+typechain-types/
+
+# Enterprise CLI state
+.cofferdam-enterprise.json
+
+# Node
+node_modules/
+dist/
+
+# OS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
