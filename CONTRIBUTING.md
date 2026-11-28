@@ -31,7 +31,7 @@ This file covers every pull request. Its second half covers the case it was writ
   - Every external function and event has NatSpec that says what it does, who may call it and what it moves.
   - A change to behaviour updates the `README.md` beside it in the same pull request.
 - **Nothing deploys from a pull request.** Do not change `deployments/` or the deploy scripts' mainnet paths. Cofferdam deploys from its hardware wallet and company Safe after review.
-- **Security issues** are never reported in an issue or a pull request. Report them privately through this repository's Security tab ("Report a vulnerability").
+- **Security issues** are never reported in an issue or a pull request: email security@cofferdam.xyz ([`SECURITY.md`](SECURITY.md)).
 
 ## A company's own escrow
 

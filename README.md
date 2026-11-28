@@ -118,4 +118,4 @@ The root [`LICENSE`](LICENSE) is the MIT grant and names the two exceptions.
 
 ## Contributing
 
-Pull requests follow [`CONTRIBUTING.md`](CONTRIBUTING.md): signed off under the Developer Certificate of Origin, with tests, and for an escrow, every invariant listed there.
+Pull requests follow [`CONTRIBUTING.md`](CONTRIBUTING.md): signed off under the Developer Certificate of Origin, with tests, and for an escrow, every invariant listed there. Vulnerabilities go privately to security@cofferdam.xyz ([`SECURITY.md`](SECURITY.md)).
