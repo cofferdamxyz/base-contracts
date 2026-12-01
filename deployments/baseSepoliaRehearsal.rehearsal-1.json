@@ -46,5 +46,14 @@
   },
   "CofferdamHandleAnchorSafe": {
     "address": "0x6B289c4da7e5221131D3e9B07F271259919823b0"
+  },
+  "MockUSDC": {
+    "address": "0xbD005f42be59f5f268181342d77705e6eD13014A"
+  },
+  "BRS": {
+    "address": "0x74D38BD479E620E9CfA1f690F47eFa3EDA2a6E3C"
+  },
+  "EscrowFactory": {
+    "address": "0xF02A8b8E0534fE879b0C0540db53Ab0384F66D73"
   }
 }
