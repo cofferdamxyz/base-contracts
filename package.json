@@ -74,6 +74,7 @@
     "deploy:escrow:rehearsal": "hardhat run scripts/deploy-escrow.ts --network baseSepoliaRehearsal",
     "deploy:escrow:rehearsal-fork": "hardhat run scripts/deploy-escrow.ts --network rehearsalFork",
     "paymaster:move:sepolia": "hardhat run scripts/move-paymaster-deposit.ts --network baseSepolia",
+    "paymaster:set-relayer:sepolia": "hardhat run scripts/set-relayer.ts --network baseSepolia",
     "deploy:adapter-copy:sepolia": "hardhat run scripts/deploy-adapter-copy.ts --network baseSepolia",
     "deploy:adapter-copy:fork": "hardhat run scripts/deploy-adapter-copy.ts --network baseFork",
     "deploy:adapter-copy:base": "hardhat run scripts/deploy-adapter-copy.ts --network base",
