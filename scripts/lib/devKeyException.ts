@@ -96,8 +96,10 @@ export function assertNoMainnetKeys(
   const exception = devKeyExceptionRequested(env) && devKeyExceptionRefusal(env) === null;
   for (const [name, net] of Object.entries(networks)) {
     if (name === 'hardhat' || !net || net.chainId !== 8453) continue;
-    if (!Array.isArray(net.accounts) || net.accounts.length === 0) continue;
-    if (name === DEV_KEY_EXCEPTION.network && exception && net.accounts.length === 1) continue;
+    // No accounts, 'remote' and [] hold no key; a list or a mnemonic does.
+    if (net.accounts === undefined || net.accounts === 'remote') continue;
+    if (Array.isArray(net.accounts) && net.accounts.length === 0) continue;
+    if (name === DEV_KEY_EXCEPTION.network && exception && Array.isArray(net.accounts) && net.accounts.length === 1) continue;
     throw new Error(
       `hardhat.config.ts: network ${name} is chain 8453 and lists private keys; Base mainnet signs with the Ledger only (the dev-key exception: ${DEV_KEY_EXCEPTION.network} and ${DEV_KEY_EXCEPTION.env}=${DEV_KEY_EXCEPTION.generation} only)`,
     );

@@ -26,6 +26,7 @@ scripts/        deploy-self, deploy-auth (lib/accountLayer), deploy-identity, mo
                 deploy-handle-anchor (Base Sepolia: lib/handleAnchorDeploy; Base mainnet: lib/handleAnchorMainnet); lib/chain (mainnet guards),
                 lib/identity (digest and evidence encodings), lib/handleAnchor (the anchor's EIP-712 types and Safe actions),
                 lib/rpcRetry (every RPC network: a read answered with neither result nor error is asked again; sends never are);
+                lib/ledgerOnly (the live Ledger networks, base and baseSepoliaRehearsal, list and sign for LEDGER_ADDRESS only);
                 lib/rehearsal (the Base Sepolia rehearsal: networks baseSepoliaRehearsal, the Ledger only, and rehearsalFork; the `*:rehearsal` and `*:rehearsal-fork` scripts);
                 lib/productionSafe (the company Safe's checks), lib/relayPaymaster (its relayer and cap settings),
                 lib/escrowFactory and lib/escrowFactoryDeploy (EscrowFactory's owner, tokens and hand-over to the Safe);

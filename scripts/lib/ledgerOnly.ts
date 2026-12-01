@@ -8,8 +8,10 @@ import { REHEARSAL_NETWORK } from './rehearsal';
 // which refuses the Ledger's address (HH103; met on Base Sepolia, 2026-12-01).
 // `remote` alone would ask the RPC for its accounts, which a public RPC
 // refuses, and forward it any other sender's transaction. So this wrapper sits
-// outside the plugin: the accounts are LEDGER_ADDRESS's, or none, and nothing
-// is sent or signed for another address.
+// outside the plugin: the accounts are LEDGER_ADDRESS's, or none; a request that
+// signs or sends for another address is refused, and so is every other method
+// that makes an RPC sign or send (`wallet_*`, `personal_*`, `eth_send*`). A
+// transaction already signed (eth_sendRawTransaction) passes.
 
 export const LEDGER_ONLY_NETWORKS: readonly string[] = ['base', REHEARSAL_NETWORK];
 
@@ -31,6 +33,13 @@ function signerOf(method: string, params: unknown[]): unknown {
   }
 }
 
+/** Methods that have the RPC sign or send, beside the ones `signerOf` checks. */
+function rpcSigns(method: string): boolean {
+  if (method === 'personal_sign' || method === 'eth_sendTransaction') return false;
+  if (method === 'eth_sendRawTransaction') return false;
+  return /^(wallet_|personal_|eth_send)/.test(method);
+}
+
 export class LedgerOnlyProvider extends ProviderWrapper {
   private readonly accounts: string[];
 
@@ -45,6 +54,7 @@ export class LedgerOnlyProvider extends ProviderWrapper {
 
   public async request(args: RequestArguments): Promise<unknown> {
     if (args.method === 'eth_accounts' || args.method === 'eth_requestAccounts') return [...this.accounts];
+    if (rpcSigns(args.method)) throw new Error(`${this.networkName} signs with the Ledger only: ${args.method} is refused`);
     const signer = signerOf(args.method, this._getParams(args));
     if (signer !== undefined && !(typeof signer === 'string' && this.accounts.includes(signer.toLowerCase()))) {
       throw new Error(`${this.networkName} signs with the Ledger only (LEDGER_ADDRESS); ${args.method} names ${signer ?? 'no address'}`);
