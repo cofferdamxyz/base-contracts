@@ -17,7 +17,7 @@ import {
 // deploy-escrow.ts's guards (workspace decisions 0100 question 7 and 0101): the
 // EscrowFactory's owner, the company Safe on chain 8453, its first token list
 // there, and the demo's keys, which never reach chain 8453. Pure checks, no
-// network and no enterprise submodule (CI runs this file).
+// network.
 
 const [A, B] = Array.from({ length: 2 }, () => Wallet.createRandom().address);
 const BRS = Wallet.createRandom().address; // a stand-in: BRS's mainnet address is the founder's to give

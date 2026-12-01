@@ -1,12 +1,12 @@
 // EscrowFactory's deploy settings (workspace decisions 0100 question 7 and
-// 0101): the owner a deploy hands the factory to, the token allowlist it starts
+// 0101): the owner a deploy names, the token allowlist it starts
 // with on Base mainnet, and the demo's role keys, which never reach chain 8453.
 // Imports nothing from Hardhat, so the tests call it without a network.
 //
-// The factory (the private enterprise submodule) makes its deployer the owner
-// and an authorized caller in its constructor, and its `transferOwnership` is
-// single-step: a deploy that hands it to the company Safe transfers it in the
-// same run, and a wrong address cannot be taken back.
+// The factory (contracts/escrow/EscrowFactory.sol) takes its owner and first
+// callers in its constructor and moves ownership in two steps
+// (`transferOwnership`, then the nominee's `acceptOwnership`), so the company
+// Safe owns it from its first block and the deployer gets no role.
 
 import { createHmac } from 'crypto';
 import { getAddress } from 'ethers';
@@ -84,12 +84,12 @@ export function escrowFactoryOwner(env: Env, o: { mainnet: boolean; deployer: st
 /**
  * On chain 8453 the owner must be the generation's recorded CofferdamSafe
  * (create-safe.ts writes it), not only a Safe shaped like the company's: the
- * transfer is single-step, so the factory is handed only to the Safe the
- * generation already names. Null when it may.
+ * owner named at deploy is the Safe the generation already names. Null when it
+ * may.
  */
 export function recordedSafeRefusal(owner: string, recordedSafe: string | undefined): string | null {
   if (!recordedSafe) {
-    return "The generation's deployments file records no CofferdamSafe: create the company Safe first (create-safe.ts, the same GENERATION); the factory's transfer is single-step and goes only to the recorded Safe";
+    return "The generation's deployments file records no CofferdamSafe: create the company Safe first (create-safe.ts, the same GENERATION); the factory is owned by the recorded Safe from its first block";
   }
   if (!same(owner, recordedSafe)) return `REGISTRY_OWNER ${owner} is not the generation's recorded CofferdamSafe ${recordedSafe}`;
   return null;

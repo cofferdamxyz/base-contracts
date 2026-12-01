@@ -2,7 +2,7 @@
   "name": "cofferdam-base-contracts",
   "version": "0.1.0",
   "private": true,
-  "license": "(MIT OR PROPRIETARY)",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "Cofferdam Inc.",
   "homepage": "https://github.com/cofferdamxyz/base-contracts#readme",
   "repository": {
@@ -12,7 +12,7 @@
   "bugs": {
     "url": "https://github.com/cofferdamxyz/base-contracts/issues"
   },
-  "description": "Cofferdam onchain contracts for Base. Open-source (MIT): ERC-4337 account abstraction, passkey authority, Self.xyz. Proprietary: enterprise payroll escrow (contracts/enterprise/).",
+  "description": "Cofferdam onchain contracts for Base: ERC-4337 account abstraction, passkey authority, identity registries, handles, escrows and company registries. MIT (LICENSE), with two vendored files under their own licences.",
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",
@@ -86,11 +86,10 @@
     "node:start": "base-anvil --fork-url ${BASE_SEPOLIA_RPC_URL:-https://sepolia.base.org} --port 8545",
     "node:start:base": "base-anvil --fork-url ${BASE_RPC_URL:-https://mainnet.base.org} --port 8546",
     "cli": "ts-node cli/index.ts",
-    "enterprise:cli": "ts-node contracts/enterprise/enterprise-cli/index.ts",
+    "enterprise:cli": "ts-node cli/enterprise/index.ts",
     "inspect:account": "hardhat run scripts/inspect-account.ts",
     "clean": "hardhat clean",
-    "typecheck": "tsc --noEmit",
-    "typecheck:enterprise": "tsc --noEmit --project tsconfig.enterprise.json"
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@inquirer/prompts": "^8.5.2",

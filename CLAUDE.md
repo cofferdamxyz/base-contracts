@@ -12,9 +12,9 @@ present, and the `rules/<area>.md` for the area you touch.
 ## Validate here
 
 `yarn compile`, `yarn test`, `yarn typecheck`; commit the regenerated
-`typechain-types/`. The private `contracts/enterprise/` submodule is absent in
-cloud clones and must not be fetched there; the public core builds without it,
-but the escrow witness test needs it.
+`typechain-types/`. Every contract and test is in this repository (the
+enterprise submodule was merged in, workspace decision 0109), so a cloud
+clone runs the whole suite.
 
 ## Delegated git (cloud session, Projects thread, Lockkeeper)
 

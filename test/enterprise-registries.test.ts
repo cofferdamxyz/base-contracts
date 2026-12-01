@@ -114,4 +114,30 @@ describe('CofferdamCorporateRegistry', () => {
     await (await ctx.corporate.connect(ctx.companySafe).revokeWitness(ctx.anchor, ctx.witness.address)).wait();
     expect(await ctx.corporate.isWitnessDelegated(ctx.anchor, ctx.witness.address)).to.be.false;
   });
+
+  it('refuses a zero registry or owner at construction', async () => {
+    const ctx = await deployFixture();
+    const Corporate = await ethers.getContractFactory('CofferdamCorporateRegistry');
+    await expect(Corporate.deploy(ethers.ZeroAddress, ctx.registrar.address)).to.be.revertedWithCustomError(ctx.corporate, 'ZeroAddress');
+    await expect(Corporate.deploy(await ctx.company.getAddress(), ethers.ZeroAddress)).to.be.revertedWithCustomError(ctx.corporate, 'ZeroAddress');
+    expect(await ctx.corporate.COMPANY_REGISTRY()).to.equal(await ctx.company.getAddress());
+  });
+
+  it('transfers ownership in two steps, and the new registrar may only pause', async () => {
+    const ctx = await registered();
+    await expect(ctx.corporate.connect(ctx.stranger).transferOwnership(ctx.otherSafe.address)).to.be.revertedWithCustomError(ctx.corporate, 'NotOwner');
+    await expect(ctx.corporate.transferOwnership(ethers.ZeroAddress)).to.be.revertedWithCustomError(ctx.corporate, 'ZeroAddress');
+    await (await ctx.corporate.transferOwnership(ctx.otherSafe.address)).wait();
+    expect(await ctx.corporate.owner()).to.equal(ctx.registrar.address);
+    expect(await ctx.corporate.pendingOwner()).to.equal(ctx.otherSafe.address);
+    await expect(ctx.corporate.connect(ctx.stranger).acceptOwnership()).to.be.revertedWithCustomError(ctx.corporate, 'NotPendingOwner');
+    await (await ctx.corporate.connect(ctx.otherSafe).acceptOwnership()).wait();
+    expect(await ctx.corporate.owner()).to.equal(ctx.otherSafe.address);
+    expect(await ctx.corporate.pendingOwner()).to.equal(ethers.ZeroAddress);
+    // The old registrar lost the pause; the new one has it, and still no write path.
+    await expect(ctx.corporate.connect(ctx.registrar).pauseCompany(ctx.anchor)).to.be.revertedWithCustomError(ctx.corporate, 'NotOwner');
+    await (await ctx.corporate.connect(ctx.otherSafe).pauseCompany(ctx.anchor)).wait();
+    expect(await ctx.corporate.isCompanyPaused(ctx.anchor)).to.be.true;
+    await expect(ctx.corporate.connect(ctx.otherSafe).updateOrgRoot(ctx.anchor, ethers.id('r'))).to.be.revertedWithCustomError(ctx.corporate, 'NotCompany');
+  });
 });

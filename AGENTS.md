@@ -10,9 +10,12 @@ handle anchor (`contracts/handles/`, decision 0086; on Base Sepolia since 2026-1
 deploys it on Base Sepolia, and on Base mainnet through the Ledger owned by the company Safe, built, not run) and the
 interfaces, all MIT except `contracts/identity/zkpassport/ZKPassportSubVerifierChecks.sol`
 (Apache-2.0, ported from ZKPassport with its notice), a gas-measurement spike that is never deployed
-(`contracts/spike/`), plus the proprietary enterprise module as the private git
-submodule `contracts/enterprise/` (`cofferdamxyz/enterprise-contracts`,
-decision 0002). Hardhat with TypeScript tests. Design and the byte-level
+(`contracts/spike/`), plus the escrows (`contracts/escrow/`: `EscrowFactory`,
+`CofferdamSpotEscrow`, `CofferdamPayrollEscrow`, `IEscrow`), the company
+registries (`contracts/company/`) and their CLI (`cli/enterprise/`).
+Those were the private submodule `cofferdamxyz/enterprise-contracts` until
+they were merged here with their history (workspace decision 0109, which
+amends decision 0002), under MIT like the core (the root `LICENSE`). Hardhat with TypeScript tests. Design and the byte-level
 encoding live in the workspace: `docs/architecture/contracts.md` and
 `docs/architecture/account-encoding.md`.
 
@@ -22,14 +25,19 @@ encoding live in the workspace: `docs/architecture/contracts.md` and
   `yarn typecheck` before a commit.
 - `typechain-types/` is tracked: regenerate it (compile) and commit it with
   any ABI change.
-- The enterprise submodule is private: cloud clones do not receive it and must
-  not try to fetch it. The public core compiles without it, but
-  `test/spot-escrow-witness.test.ts` needs it (no guard yet), so `yarn test`
-  fails in a clone without the submodule.
-  CI (`.github/workflows/ci.yml`) never initialises the submodule: it
-  compiles the public core and runs every test file except those that
-  deploy enterprise contracts (`enterprise-*`, `payroll-escrow*`,
-  `spot-escrow*`); run `yarn test` on the Mac for those.
+- Every test runs in any clone and in CI (`.github/workflows/ci.yml`: `yarn
+  compile`, `yarn test`, `yarn typecheck`); the fork suites (`test/fork/`)
+  need `BASE_FORK=1` and run on the Mac (`yarn test:fork*`). A clone from
+  before the merge keeps the old submodule's `contracts/enterprise/`;
+  `hardhat.config.ts` refuses to start until that directory is removed.
+- Escrows: a company's own escrow comes as a pull request under
+  `CONTRIBUTING.md` (decision 0108 rule 10) and is reviewed at the High tier.
+  Any source change, a comment included, changes an escrow's runtime code hash
+  (the metadata hash covers the source text and path), so the next deploy's
+  code-hash grants (`Permission.codeHashes`) follow it; deployed escrows keep
+  their code. The deployed Base Sepolia escrow factory was built from
+  enterprise-contracts `19cdbda` at `contracts/enterprise/escrow/`, reachable
+  through the merge commit's second parent.
 - Deployed addresses live in `deployments/baseSepolia.json` and are mirrored
   in the API (`cofferdam-api/src/chain/deployments.ts`), the attester's
   registry pin, the app env and `docs/architecture/contracts.md`; the SDK

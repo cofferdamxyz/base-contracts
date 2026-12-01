@@ -3,6 +3,8 @@ import '@nomicfoundation/hardhat-toolbox';
 import '@nomicfoundation/hardhat-ledger';
 import 'dotenv/config';
 import { computeAddress } from 'ethers';
+import { existsSync, readdirSync } from 'fs';
+import { join } from 'path';
 import { assertNoMainnetKeys, devKeyAccounts } from './scripts/lib/devKeyException';
 import { RetryEmptyReadsProvider } from './scripts/lib/rpcRetry';
 
@@ -47,6 +49,22 @@ if (!/^[0-9]{2,5}$/.test(BASE_FORK_PORT)) throw new Error(`hardhat.config.ts: BA
 // `rehearsalFork`'s port on 127.0.0.1, 8545 by default (`yarn node:start`).
 const REHEARSAL_FORK_PORT = process.env.REHEARSAL_FORK_PORT?.trim() || '8545';
 if (!/^[0-9]{2,5}$/.test(REHEARSAL_FORK_PORT)) throw new Error(`hardhat.config.ts: REHEARSAL_FORK_PORT is a port number; got ${REHEARSAL_FORK_PORT}`);
+
+// The escrows and company registries were the private submodule
+// contracts/enterprise/ until workspace decision 0109 merged them into
+// contracts/escrow/ and contracts/company/. A clone that had the submodule
+// checked out keeps its directory after moving past the merge (git cannot
+// remove a populated submodule), and Hardhat would compile both copies: every
+// lookup by name then fails with HH701. Refuse to start until it is gone.
+const STALE_ENTERPRISE = join(__dirname, 'contracts', 'enterprise');
+if (existsSync(STALE_ENTERPRISE) && readdirSync(STALE_ENTERPRISE).length > 0) {
+  throw new Error(
+    'hardhat.config.ts: contracts/enterprise/ is the old enterprise submodule\'s checkout; its contracts now live in ' +
+      'contracts/escrow/ and contracts/company/ (workspace decision 0109). Check it holds nothing of yours ' +
+      '(git -C contracts/enterprise status), then remove the directory: rm -rf contracts/enterprise ' +
+      '(keep .git/modules/contracts/enterprise until enterprise-contracts is pushed and archived)',
+  );
+}
 
 const config: HardhatUserConfig = {
   defaultNetwork: 'hardhat',

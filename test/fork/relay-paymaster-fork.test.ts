@@ -466,14 +466,13 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
     expect(await registry.adapterReadyAt(copy)).to.equal(0n);
   });
 
-  it("runs the escrow factory's owner actions through the same path: revoke the Ledger, callers, tokens", async function () {
+  it("runs the escrow factory's owner actions through the same path: callers, tokens, two-step ownership", async function () {
     const c = await setup();
     const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
-    const factory = await (await ethers.getContractFactory('EscrowFactory')).deploy([USDC]);
-    await (await factory.transferOwnership(c.safe)).wait(); // deploy-escrow.ts's same-run hand-over
+    // Owned by the Safe from its first block; the deployer is listed as a caller here only so revoke has something to do.
+    const factory = await (await ethers.getContractFactory('EscrowFactory')).deploy(c.safe, [c.deployer.address], [USDC]);
     const ctx = { ...c, recorded: { ...c.recorded, EscrowFactory: { address: await factory.getAddress() } } } as unknown as Ctx;
-    // The deployer stays authorized after the hand-over: the Safe revokes it.
-    expect(await factory.authorizedCallers(c.deployer.address)).to.equal(true);
+    expect(await factory.owner()).to.equal(c.safe);
     await proposeAndExecute(ctx, 'escrow-revoke', { CALLER: c.deployer.address });
     expect(await factory.authorizedCallers(c.deployer.address)).to.equal(false);
     await rejects(proposeAndExecute(ctx, 'escrow-authorize', { CALLER: c.owners[0].address }), /owner of the Safe/);
@@ -484,18 +483,18 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
     await rejects(proposeAndExecute(ctx, 'escrow-allow-token', { TOKEN: c.attacker.address }), /has no code/);
     await proposeAndExecute(ctx, 'escrow-allow-token', { TOKEN: USDC });
     expect(await factory.allowedTokens(USDC)).to.equal(true);
-    // Single-step ownership: only to another company-shaped Safe, never an EOA.
+    // Two-step ownership, only to a company-shaped Safe: an EOA and a 2-of-2 Safe are refused.
     await rejects(proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: c.attacker.address }), /NEW_SAFE/);
-    // A dev-key exception variable never relaxes the single-step transfer's check.
     const twoOfTwo = await createSafe([c.spares[0].address, c.spares[1].address], 2, `two:${ethers.hexlify(ethers.randomBytes(4))}`);
     await rejects(proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: twoOfTwo }), /NEW_SAFE/);
-    await rejects(
-      proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: twoOfTwo, MAINNET_DEV_KEY_EXCEPTION: 'zkp-test-1', GENERATION: 'zkp-test-1' }),
-      /NEW_SAFE/,
-    );
-    // To another company-shaped Safe it goes through, at once.
     const next = await createSafe(c.spares.map((s) => s.address), 2, `escrow-next:${ethers.hexlify(ethers.randomBytes(4))}`);
     await proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: next });
+    expect(await factory.pendingOwner()).to.equal(next);
+    expect(await factory.owner()).to.equal(c.safe);
+    await proposeAndExecute(ctx, 'escrow-cancel-ownership-transfer', {});
+    expect(await factory.pendingOwner()).to.equal(ethers.ZeroAddress);
+    await proposeAndExecute(ctx, 'escrow-transfer-ownership', { NEW_SAFE: next });
+    await proposeAndExecute(ctx, 'escrow-accept-ownership', {}, { safe: next, signers: [c.spares[0], c.spares[2]] });
     expect(await factory.owner()).to.equal(next);
   });
 
