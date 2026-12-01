@@ -3,7 +3,8 @@
 /* eslint-disable */
 export * as account from "./account";
 export * as auth from "./auth";
-export * as enterprise from "./enterprise";
+export * as company from "./company";
+export * as escrow from "./escrow";
 export * as handles from "./handles";
 export * as identity from "./identity";
 export * as interfaces from "./interfaces";

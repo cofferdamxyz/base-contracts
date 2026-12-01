@@ -1,0 +1,10 @@
+Cofferdam base-contracts
+Copyright (c) 2026 Cofferdam Inc.
+
+This repository is under the MIT License (LICENSE), except two files under
+other licences, as their SPDX headers say:
+
+- contracts/self/Verifier_vc_and_disclose.sol: GPL-3.0, vendored unchanged
+  from Self.xyz.
+- contracts/identity/zkpassport/ZKPassportSubVerifierChecks.sol: Apache-2.0,
+  ported from ZKPassport with its notice and the changes listed.

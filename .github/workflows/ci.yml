@@ -7,13 +7,10 @@ name: CI
 # (workspace docs/runbooks/cloudflare-deploys.md); CI never deploys and holds
 # no Cloudflare token.
 #
-# The enterprise module is the private submodule contracts/enterprise
-# (cofferdamxyz/enterprise-contracts, over SSH). CI never initialises it: the
-# checkout leaves the directory empty, the public core compiles on its own,
-# and the test step runs every test file except those that deploy
-# enterprise contracts (enterprise-escrow-tokens, enterprise-registries,
-# payroll-escrow, spot-escrow-settlement, spot-escrow-witness). Those run on
-# the Mac with `yarn test`.
+# Every contract is in this repository (the enterprise module was merged in
+# from its private submodule; workspace decision 0109), so the test step runs
+# every test file. The fork suites (test/fork/) stay pending here: they need
+# BASE_FORK=1 and a Base RPC, and run on the Mac (`yarn test:fork*`).
 on:
   push:
     branches: [main]
@@ -29,8 +26,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -39,18 +34,10 @@ jobs:
         run: yarn install --frozen-lockfile
       - id: compile
         run: yarn compile
-      - name: Public core tests (no enterprise submodule)
-        id: test
-        run: |
-          set -euo pipefail
-          files=()
-          for f in test/*.test.ts; do
-            case "$(basename "$f")" in
-              enterprise-*|payroll-escrow*|spot-escrow*) echo "skip $f (needs contracts/enterprise)";;
-              *) files+=("$f");;
-            esac
-          done
-          yarn test "${files[@]}"
+      - id: test
+        run: yarn test
+      - id: typecheck
+        run: yarn typecheck
 
       # On a pull request, one comment with the result of every step and the
       # run URL, updated in place on every run. The Cofferdam Development
@@ -65,7 +52,8 @@ jobs:
           STEP_LABELS: |
             install=yarn install --frozen-lockfile
             compile=yarn compile
-            test=yarn test (public core only)
+            test=yarn test
+            typecheck=yarn typecheck
         with:
           script: |
             const marker = `<!-- cofferdam-ci:${context.job} -->`;

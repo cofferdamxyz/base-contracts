@@ -170,14 +170,6 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.IEscrow__factory>;
     getContractFactory(
-      name: "CofferdamSubTreasuryFactory",
-      signerOrOptions?: ethers.Signer | FactoryOptions
-    ): Promise<Contracts.CofferdamSubTreasuryFactory__factory>;
-    getContractFactory(
-      name: "CofferdamWalletBind",
-      signerOrOptions?: ethers.Signer | FactoryOptions
-    ): Promise<Contracts.CofferdamWalletBind__factory>;
-    getContractFactory(
       name: "CofferdamHandleAnchor",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.CofferdamHandleAnchor__factory>;
@@ -546,16 +538,6 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.IEscrow>;
     getContractAt(
-      name: "CofferdamSubTreasuryFactory",
-      address: string | ethers.Addressable,
-      signer?: ethers.Signer
-    ): Promise<Contracts.CofferdamSubTreasuryFactory>;
-    getContractAt(
-      name: "CofferdamWalletBind",
-      address: string | ethers.Addressable,
-      signer?: ethers.Signer
-    ): Promise<Contracts.CofferdamWalletBind>;
-    getContractAt(
       name: "CofferdamHandleAnchor",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -928,14 +910,6 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IEscrow>;
     deployContract(
-      name: "CofferdamSubTreasuryFactory",
-      signerOrOptions?: ethers.Signer | DeployContractOptions
-    ): Promise<Contracts.CofferdamSubTreasuryFactory>;
-    deployContract(
-      name: "CofferdamWalletBind",
-      signerOrOptions?: ethers.Signer | DeployContractOptions
-    ): Promise<Contracts.CofferdamWalletBind>;
-    deployContract(
       name: "CofferdamHandleAnchor",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.CofferdamHandleAnchor>;
@@ -1303,16 +1277,6 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IEscrow>;
-    deployContract(
-      name: "CofferdamSubTreasuryFactory",
-      args: any[],
-      signerOrOptions?: ethers.Signer | DeployContractOptions
-    ): Promise<Contracts.CofferdamSubTreasuryFactory>;
-    deployContract(
-      name: "CofferdamWalletBind",
-      args: any[],
-      signerOrOptions?: ethers.Signer | DeployContractOptions
-    ): Promise<Contracts.CofferdamWalletBind>;
     deployContract(
       name: "CofferdamHandleAnchor",
       args: any[],

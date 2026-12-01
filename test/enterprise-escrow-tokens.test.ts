@@ -8,8 +8,6 @@ import { time } from '@nomicfoundation/hardhat-network-helpers';
  * EscrowFactory creates escrows only in tokens on its owner's allowlist.
  * Amounts are in the token's base units, so the same escrow runs USDC (6
  * decimals), mainnet BRS (6) and Pods' pBRL on Base Sepolia (18).
- *
- * Deploys enterprise contracts, so CI skips it (`enterprise-*`); run on the Mac.
  */
 
 const USDC_ARTIFACT = 'contracts/test/MockUSDC.sol:USDC';
@@ -28,7 +26,8 @@ async function deployFixture() {
   const pbrl = (await (await ethers.getContractFactory(TOKEN_ARTIFACT)).deploy('pods BRL Testnet', 'pBRL', 18)) as any;
   const other = (await (await ethers.getContractFactory(TOKEN_ARTIFACT)).deploy('Not Allowed', 'NOPE', 6)) as any;
   const Factory = await ethers.getContractFactory('EscrowFactory');
-  const factory = (await Factory.deploy([await usdc.getAddress(), await pbrl.getAddress()])) as any;
+  // The owner named, and authorized as the one caller so the tests create escrows from it.
+  const factory = (await Factory.deploy(owner.address, [owner.address], [await usdc.getAddress(), await pbrl.getAddress()])) as any;
   await factory.waitForDeployment();
   await (await usdc.mint(funder.address, ethers.parseUnits('1000000', 6))).wait();
   await (await pbrl.mint(funder.address, ethers.parseUnits('1000000', 18))).wait();
@@ -128,12 +127,47 @@ describe('EscrowFactory — token allowlist', () => {
     await createSpot(ctx, ctx.other, 1_000_000n);
   });
 
-  it('follows ownership: the new owner changes the allowlist, the old one cannot', async () => {
+  it('follows ownership in two steps: the nominee accepts, then changes the allowlist, the old owner cannot', async () => {
     const ctx = await deployFixture();
     await expect(ctx.factory.transferOwnership(ctx.stranger.address))
+      .to.emit(ctx.factory, 'OwnershipTransferStarted').withArgs(ctx.owner.address, ctx.stranger.address);
+    // Nominated only: the owner is unchanged until the nominee accepts.
+    expect(await ctx.factory.owner()).to.equal(ctx.owner.address);
+    expect(await ctx.factory.pendingOwner()).to.equal(ctx.stranger.address);
+    await expect(ctx.factory.connect(ctx.worker).acceptOwnership()).to.be.revertedWith('Not pending owner');
+    await expect(ctx.factory.connect(ctx.stranger).acceptOwnership())
       .to.emit(ctx.factory, 'OwnershipTransferred').withArgs(ctx.owner.address, ctx.stranger.address);
+    expect(await ctx.factory.pendingOwner()).to.equal(ethers.ZeroAddress);
     await expect(ctx.factory.allowToken(await ctx.other.getAddress())).to.be.revertedWith('Only owner');
     await ctx.factory.connect(ctx.stranger).allowToken(await ctx.other.getAddress());
+  });
+
+  it('withdraws a nomination with transferOwnership(0); only the owner nominates', async () => {
+    const ctx = await deployFixture();
+    await expect(ctx.factory.connect(ctx.stranger).transferOwnership(ctx.stranger.address)).to.be.revertedWith('Only owner');
+    await ctx.factory.transferOwnership(ctx.stranger.address);
+    await ctx.factory.transferOwnership(ethers.ZeroAddress);
+    expect(await ctx.factory.pendingOwner()).to.equal(ethers.ZeroAddress);
+    await expect(ctx.factory.connect(ctx.stranger).acceptOwnership()).to.be.revertedWith('Not pending owner');
+    expect(await ctx.factory.owner()).to.equal(ctx.owner.address);
+  });
+
+  it('is owned by the constructor\'s owner from its first block; the deployer gets no role unless listed', async () => {
+    const [deployer, safe, caller] = await ethers.getSigners();
+    const usdc = (await (await ethers.getContractFactory(USDC_ARTIFACT)).deploy('USD Coin', 'USDC')) as any;
+    const Factory = await ethers.getContractFactory('EscrowFactory', deployer);
+    const factory = (await Factory.deploy(safe.address, [caller.address], [await usdc.getAddress()])) as any;
+    await expect(factory.deploymentTransaction())
+      .to.emit(factory, 'OwnershipTransferred').withArgs(ethers.ZeroAddress, safe.address);
+    // The constructor's events credit the owner, never the deployer.
+    await expect(factory.deploymentTransaction()).to.emit(factory, 'CallerAuthorized').withArgs(caller.address, safe.address);
+    await expect(factory.deploymentTransaction()).to.emit(factory, 'TokenAllowed').withArgs(await usdc.getAddress(), 6, safe.address);
+    expect(await factory.owner()).to.equal(safe.address);
+    expect(await factory.authorizedCallers(caller.address)).to.equal(true);
+    expect(await factory.authorizedCallers(deployer.address)).to.equal(false);
+    await expect(factory.connect(deployer).authorize(deployer.address)).to.be.revertedWith('Only owner');
+    await expect(Factory.deploy(ethers.ZeroAddress, [], [await usdc.getAddress()])).to.be.revertedWith('Zero address');
+    await expect(Factory.deploy(safe.address, [ethers.ZeroAddress], [await usdc.getAddress()])).to.be.revertedWith('Zero address');
   });
 
   it('disallowing a token stops new escrows in it; an escrow already created still settles', async () => {

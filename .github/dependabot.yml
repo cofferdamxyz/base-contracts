@@ -6,8 +6,6 @@
 # it is proposed here. A Dependabot commit carries no sign-off: the founder lands it with
 # `git cherry-pick -s`, not by fast-forward.
 version: 2
-# The private enterprise submodule (contracts/enterprise) is pinned by hand; no gitsubmodule
-# ecosystem here.
 updates:
   - package-ecosystem: npm
     directory: /

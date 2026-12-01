@@ -276,12 +276,16 @@ export const CEREMONY_SAFE_ACTIONS = [
   'ceremony-transfer-ownership',
   'ceremony-accept-ownership',
 ] as const;
-/**
- * EscrowFactory (the private enterprise module): its callers and tokens, and its
- * single-step ownership. `escrow-revoke` of the Ledger follows the mainnet
- * deploy, whose constructor authorizes the deployer (deploy-escrow.ts).
- */
-export const ESCROW_SAFE_ACTIONS = ['escrow-authorize', 'escrow-revoke', 'escrow-allow-token', 'escrow-disallow-token', 'escrow-transfer-ownership'] as const;
+/** EscrowFactory: its callers and tokens, and its two-step ownership (decision 0101). */
+export const ESCROW_SAFE_ACTIONS = [
+  'escrow-authorize',
+  'escrow-revoke',
+  'escrow-allow-token',
+  'escrow-disallow-token',
+  'escrow-transfer-ownership',
+  'escrow-cancel-ownership-transfer',
+  'escrow-accept-ownership',
+] as const;
 /** CofferdamModuleRegistry: allow or disallow an authority module; its two-step ownership. */
 export const MODULE_SAFE_ACTIONS = ['module-allow', 'module-disallow', 'module-transfer-ownership', 'module-accept-ownership'] as const;
 /** What safe-propose.ts takes. safe-exec's drills are two transactions each: propose their steps one by one. */
@@ -433,9 +437,9 @@ const SUB_VERIFIER_ABI = ['function proofVerifiers(bytes32 vkeyHash) view return
 export async function nomineeRefusal(ctx: BuildContext, nominee: string): Promise<string | null> {
   if (same(nominee, ctx.safe)) return 'NEW_SAFE is this Safe';
   const facts = await readSafeFacts(ctx.provider, nominee);
-  // The company Safe's shape on 8453, unless a valid M2 dev-key exception (zkp-test-1 only) is
-  // set; an irreversible single-step transfer (the escrow factory's) always takes it.
-  const exception = devKeyExceptionRequested(ctx.env) && devKeyExceptionRefusal(ctx.env) === null && ctx.action !== 'escrow-transfer-ownership';
+  // The company Safe's shape on 8453, unless a valid M2 dev-key exception (zkp-test-1 only) is set:
+  // every transfer is two-step, so a nominee only takes ownership by accepting through its own Safe.
+  const exception = devKeyExceptionRequested(ctx.env) && devKeyExceptionRefusal(ctx.env) === null;
   if (ctx.chainId === 8453n && !exception) {
     const r = productionOwnerRefusal(nominee, facts);
     return r ? `NEW_SAFE: ${r}` : null;
@@ -808,6 +812,7 @@ async function registryListCall(ctx: BuildContext): Promise<SafeCall> {
 
 export const ESCROW_FACTORY_PROPOSE_ABI = [
   'function owner() view returns (address)',
+  'function pendingOwner() view returns (address)',
   'function authorizedCallers(address) view returns (bool)',
   'function allowedTokens(address) view returns (bool)',
   'function authorize(address _caller)',
@@ -815,6 +820,7 @@ export const ESCROW_FACTORY_PROPOSE_ABI = [
   'function allowToken(address _token)',
   'function disallowToken(address _token)',
   'function transferOwnership(address _newOwner)',
+  'function acceptOwnership()',
 ];
 const ERC20_META_ABI = ['function decimals() view returns (uint8)', 'function symbol() view returns (string)'];
 
@@ -822,7 +828,12 @@ async function escrowFactoryCall(ctx: BuildContext): Promise<SafeCall> {
   const iface = new ethers.Interface(ESCROW_FACTORY_PROPOSE_ABI);
   const f = new ethers.Contract(ctx.target, ESCROW_FACTORY_PROPOSE_ABI, ctx.provider);
   const owner: string = await f.owner();
-  if (!same(owner, ctx.safe)) throw new Error(`The escrow factory ${ctx.target} is owned by ${owner}, not the Safe ${ctx.safe}`);
+  if (ctx.action === 'escrow-accept-ownership') {
+    const pending: string = await f.pendingOwner();
+    if (!same(pending, ctx.safe)) throw new Error(`The escrow factory's pending owner is ${pending}, not the Safe ${ctx.safe}`);
+  } else if (!same(owner, ctx.safe)) {
+    throw new Error(`The escrow factory ${ctx.target} is owned by ${owner}, not the Safe ${ctx.safe}`);
+  }
   const c = (label: string, fn: string, args: unknown[], value: unknown) => callCheck(label, ctx.target, iface, fn, args, 'eq', value);
   const call = (fn: string, args: unknown[], describe: string, checks: ReadbackCheck[], notes: string[] = []): SafeCall => ({
     to: ctx.target,
@@ -875,10 +886,22 @@ async function escrowFactoryCall(ctx: BuildContext): Promise<SafeCall> {
       const next = envAddress(ctx.env, 'NEW_SAFE');
       const refused = await nomineeRefusal(ctx, next);
       if (refused) throw new Error(refused);
-      return call('transferOwnership', [next], `transferOwnership(${next}) of the escrow factory: SINGLE-STEP, the new Safe owns it at once`, [c('owner', 'owner', [], next)], [
-        'EscrowFactory has no two-step transfer: a wrong address loses the factory for good. Check NEW_SAFE on every signer\'s screen',
+      return call('transferOwnership', [next], `transferOwnership(${next}) of the escrow factory (two-step: the new Safe accepts)`, [c('pendingOwner', 'pendingOwner', [], next)], [
+        `Then, from the new Safe: SAFE_ACTION=escrow-accept-ownership SAFE_ADDRESS=${next}`,
       ]);
     }
+    case 'escrow-cancel-ownership-transfer': {
+      const pending: string = await f.pendingOwner();
+      if (pending === ethers.ZeroAddress) throw new Error('No ownership transfer of the escrow factory is pending');
+      return call('transferOwnership', [ethers.ZeroAddress], `transferOwnership(0x0): withdraws the nomination of ${pending}`, [
+        c('pendingOwner', 'pendingOwner', [], ethers.ZeroAddress),
+      ]);
+    }
+    case 'escrow-accept-ownership':
+      return call('acceptOwnership', [], `acceptOwnership() of the escrow factory by ${ctx.safe} (from ${owner})`, [
+        c('owner', 'owner', [], ctx.safe),
+        c('pendingOwner', 'pendingOwner', [], ethers.ZeroAddress),
+      ], [`Record ${ctx.safe} as the generation's CofferdamSafe once every contract has moved`]);
   }
   throw new Error(`Not an escrow factory action: ${ctx.action}`);
 }
