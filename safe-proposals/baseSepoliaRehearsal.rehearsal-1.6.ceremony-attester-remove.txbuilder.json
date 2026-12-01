@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "chainId": "84532",
+  "createdAt": 1796095367767,
+  "meta": {
+    "name": "Cofferdam ceremony-attester-remove (nonce 6)",
+    "description": "removeAttester(0x2CbB474bAc8d55cA03b8FAf1c84e010362E212Ef) (immediate; 0 trusted attester(s) left). safeTxHash 0x0e1f8546a6164996372614e7794ad68fc5b4eb6b8f2907606ea5b205497bbb1b at nonce 6.",
+    "createdFromSafeAddress": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+    "checksum": "0xe93136de5f53a18831e613c6fe9a49e770386d9805e08a0c32f588e53bab0617"
+  },
+  "transactions": [
+    {
+      "to": "0x12aa9E3452febEd8762CF6c0a6f08472D694f773",
+      "value": "0",
+      "data": "0xcc78fef10000000000000000000000002cbb474bac8d55ca03b8faf1c84e010362e212ef"
+    }
+  ]
+}

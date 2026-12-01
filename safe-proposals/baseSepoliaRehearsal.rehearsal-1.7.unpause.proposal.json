@@ -1,0 +1,31 @@
+{
+  "kind": "cofferdam-safe-proposal-v1",
+  "action": "unpause",
+  "describe": "setPaused(false)",
+  "chainId": "84532",
+  "safe": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+  "nonce": "7",
+  "safeTxHash": "0xa31303d5d1f32593d0d1f6a89463cb0a1ecf10c8d7b8381d6c5885a810346680",
+  "domainHash": "0xbbca22427aad2d08e386dfe4951af8a10ce53837cb3f1ecaa2b9eb4e3f1c2ef0",
+  "messageHash": "0xdebdcfd7a2c1d5434c38e12459b07e578db2ecb300ff4a50f890e14c180609f9",
+  "tx": {
+    "to": "0x17ff902b13439cAcb13E649DcDC7501be97C8Dd6",
+    "value": "0",
+    "data": "0x16c38b3c0000000000000000000000000000000000000000000000000000000000000000",
+    "operation": 0
+  },
+  "checks": [
+    {
+      "kind": "call",
+      "label": "paused",
+      "to": "0x17ff902b13439cAcb13E649DcDC7501be97C8Dd6",
+      "data": "0x5c975abb",
+      "returns": [
+        "bool"
+      ],
+      "index": 0,
+      "op": "eq",
+      "value": "false"
+    }
+  ]
+}

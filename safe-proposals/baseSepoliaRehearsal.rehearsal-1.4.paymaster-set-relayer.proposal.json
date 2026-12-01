@@ -1,0 +1,31 @@
+{
+  "kind": "cofferdam-safe-proposal-v1",
+  "action": "paymaster-set-relayer",
+  "describe": "setRelayer(0x3B2d69bDeAd41c200CFcEeF320EDf0C23EF0AC3f) (was 0x6E75368Bf26e803a41ef293f23f9a301eF192c1D)",
+  "chainId": "84532",
+  "safe": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+  "nonce": "4",
+  "safeTxHash": "0xd2b1c8a8e5768fac71818d833157287849fc524e83fdc5635ed4cb7a329d62c4",
+  "domainHash": "0xbbca22427aad2d08e386dfe4951af8a10ce53837cb3f1ecaa2b9eb4e3f1c2ef0",
+  "messageHash": "0xaab6831dce88c4a1fd98928adea16b1d9adce01ed56b5e6eb38508f29c06eda9",
+  "tx": {
+    "to": "0x8C1d8dBe1956eBCD1EBD024D7329BdcBC62f7B52",
+    "value": "0",
+    "data": "0x6548e9bc0000000000000000000000003b2d69bdead41c200cfceef320edf0c23ef0ac3f",
+    "operation": 0
+  },
+  "checks": [
+    {
+      "kind": "call",
+      "label": "relayer",
+      "to": "0x8C1d8dBe1956eBCD1EBD024D7329BdcBC62f7B52",
+      "data": "0x8406c079",
+      "returns": [
+        "address"
+      ],
+      "index": 0,
+      "op": "eq",
+      "value": "0x3b2d69bdead41c200cfceef320edf0c23ef0ac3f"
+    }
+  ]
+}

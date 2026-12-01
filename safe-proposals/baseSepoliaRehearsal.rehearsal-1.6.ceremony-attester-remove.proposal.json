@@ -1,0 +1,31 @@
+{
+  "kind": "cofferdam-safe-proposal-v1",
+  "action": "ceremony-attester-remove",
+  "describe": "removeAttester(0x2CbB474bAc8d55cA03b8FAf1c84e010362E212Ef) (immediate; 0 trusted attester(s) left)",
+  "chainId": "84532",
+  "safe": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+  "nonce": "6",
+  "safeTxHash": "0x0e1f8546a6164996372614e7794ad68fc5b4eb6b8f2907606ea5b205497bbb1b",
+  "domainHash": "0xbbca22427aad2d08e386dfe4951af8a10ce53837cb3f1ecaa2b9eb4e3f1c2ef0",
+  "messageHash": "0xbfef9953b3159c33d80b1d836d5e02442bbf220ee6173ea23cbdaee60cc699c1",
+  "tx": {
+    "to": "0x12aa9E3452febEd8762CF6c0a6f08472D694f773",
+    "value": "0",
+    "data": "0xcc78fef10000000000000000000000002cbb474bac8d55ca03b8faf1c84e010362e212ef",
+    "operation": 0
+  },
+  "checks": [
+    {
+      "kind": "call",
+      "label": "isTrustedAttester",
+      "to": "0x12aa9E3452febEd8762CF6c0a6f08472D694f773",
+      "data": "0x6bd4863a0000000000000000000000002cbb474bac8d55ca03b8faf1c84e010362e212ef",
+      "returns": [
+        "bool"
+      ],
+      "index": 0,
+      "op": "eq",
+      "value": "false"
+    }
+  ]
+}

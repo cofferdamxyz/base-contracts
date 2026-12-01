@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "chainId": "84532",
+  "createdAt": 1796095371467,
+  "meta": {
+    "name": "Cofferdam unpause (nonce 7)",
+    "description": "setPaused(false). safeTxHash 0xa31303d5d1f32593d0d1f6a89463cb0a1ecf10c8d7b8381d6c5885a810346680 at nonce 7.",
+    "createdFromSafeAddress": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+    "checksum": "0x1986161e0d830f202314aac3f1156501b0cc085cdb2e5b5164c9264e03f5c2b5"
+  },
+  "transactions": [
+    {
+      "to": "0x17ff902b13439cAcb13E649DcDC7501be97C8Dd6",
+      "value": "0",
+      "data": "0x16c38b3c0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ]
+}

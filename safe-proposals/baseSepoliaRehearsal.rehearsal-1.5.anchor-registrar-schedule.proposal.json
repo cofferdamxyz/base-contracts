@@ -1,0 +1,31 @@
+{
+  "kind": "cofferdam-safe-proposal-v1",
+  "action": "anchor-registrar-schedule",
+  "describe": "scheduleAddRegistrar(0x210e578D80f3069441e0ad18483584d06b2A9fC3)",
+  "chainId": "84532",
+  "safe": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+  "nonce": "5",
+  "safeTxHash": "0xcaa87002526588cca22bfd2d7502c7045634bbd3689b48d4592b7b862a20838a",
+  "domainHash": "0xbbca22427aad2d08e386dfe4951af8a10ce53837cb3f1ecaa2b9eb4e3f1c2ef0",
+  "messageHash": "0x5d0a0d8280f7da70ac49574eda2cb42e6533bfc0e3dd4f3721c582b17b39b706",
+  "tx": {
+    "to": "0xBf111b95FD197a23D46EabeaD897A26d6f8B75fC",
+    "value": "0",
+    "data": "0xa434989a000000000000000000000000210e578d80f3069441e0ad18483584d06b2a9fc3",
+    "operation": 0
+  },
+  "checks": [
+    {
+      "kind": "call",
+      "label": "safeOpReadyAt(0x545e57cfe3d2cbc6a7fda37b0d7ff31d313f3b8984400826f7fb8f437ad362ea)",
+      "to": "0xBf111b95FD197a23D46EabeaD897A26d6f8B75fC",
+      "data": "0x0f4fb83c545e57cfe3d2cbc6a7fda37b0d7ff31d313f3b8984400826f7fb8f437ad362ea",
+      "returns": [
+        "uint256"
+      ],
+      "index": 0,
+      "op": "ne",
+      "value": "0"
+    }
+  ]
+}

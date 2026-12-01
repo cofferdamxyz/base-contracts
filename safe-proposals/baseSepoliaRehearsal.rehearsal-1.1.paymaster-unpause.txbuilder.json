@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "chainId": "84532",
+  "createdAt": 1796093030480,
+  "meta": {
+    "name": "Cofferdam paymaster-unpause (nonce 1)",
+    "description": "setPaused(false). safeTxHash 0xd6324e0401f1455791e6d0ddea3260be854fbeee00b6deb9f1ac13049884ecd3 at nonce 1.",
+    "createdFromSafeAddress": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+    "checksum": "0xb7fa360808da00d2ea924ab367c0a522545bc2b2c8530cfbc8c9ce838931691f"
+  },
+  "transactions": [
+    {
+      "to": "0x8C1d8dBe1956eBCD1EBD024D7329BdcBC62f7B52",
+      "value": "0",
+      "data": "0x16c38b3c0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ]
+}

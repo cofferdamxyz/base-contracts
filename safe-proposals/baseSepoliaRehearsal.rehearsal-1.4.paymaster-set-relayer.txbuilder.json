@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "chainId": "84532",
+  "createdAt": 1796093043010,
+  "meta": {
+    "name": "Cofferdam paymaster-set-relayer (nonce 4)",
+    "description": "setRelayer(0x3B2d69bDeAd41c200CFcEeF320EDf0C23EF0AC3f) (was 0x6E75368Bf26e803a41ef293f23f9a301eF192c1D). safeTxHash 0xd2b1c8a8e5768fac71818d833157287849fc524e83fdc5635ed4cb7a329d62c4 at nonce 4.",
+    "createdFromSafeAddress": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+    "checksum": "0x1fe103dc30c37794ab158e646cf10462f5aa1992a20366d8c1604bf2403e447e"
+  },
+  "transactions": [
+    {
+      "to": "0x8C1d8dBe1956eBCD1EBD024D7329BdcBC62f7B52",
+      "value": "0",
+      "data": "0x6548e9bc0000000000000000000000003b2d69bdead41c200cfceef320edf0c23ef0ac3f"
+    }
+  ]
+}

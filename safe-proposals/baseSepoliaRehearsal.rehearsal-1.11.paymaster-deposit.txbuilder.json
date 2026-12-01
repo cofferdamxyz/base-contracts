@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "chainId": "84532",
+  "createdAt": 1796096798366,
+  "meta": {
+    "name": "Cofferdam paymaster-deposit (nonce 11)",
+    "description": "send 50000000000000 wei (0.00005 ETH) to the paymaster, credited to its EntryPoint deposit. safeTxHash 0xfa52ad2e279b89f61ee27c9bc20dade45eb902f89c890ba5a0d34c1c41c4c24d at nonce 11.",
+    "createdFromSafeAddress": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+    "checksum": "0x0ad4fe1c226e73c88c82c0e917abb06b903a039b21a8f0764de8e34159fe04c4"
+  },
+  "transactions": [
+    {
+      "to": "0x8C1d8dBe1956eBCD1EBD024D7329BdcBC62f7B52",
+      "value": "50000000000000",
+      "data": "0x"
+    }
+  ]
+}

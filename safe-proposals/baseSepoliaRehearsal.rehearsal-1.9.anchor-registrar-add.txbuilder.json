@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "chainId": "84532",
+  "createdAt": 1796095930784,
+  "meta": {
+    "name": "Cofferdam anchor-registrar-add (nonce 9)",
+    "description": "executeAddRegistrar(0x210e578D80f3069441e0ad18483584d06b2A9fC3). safeTxHash 0x677b1006c9146c440545ba283c09e03d0337b8a96e8a3c1f1a398475c01dfa05 at nonce 9.",
+    "createdFromSafeAddress": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+    "checksum": "0x68ccabc813584f0b2084a3cc1ab7862901f3db139854f3435e5ebc9c4fef953c"
+  },
+  "transactions": [
+    {
+      "to": "0xBf111b95FD197a23D46EabeaD897A26d6f8B75fC",
+      "value": "0",
+      "data": "0x0be84458000000000000000000000000210e578d80f3069441e0ad18483584d06b2a9fc3"
+    }
+  ]
+}

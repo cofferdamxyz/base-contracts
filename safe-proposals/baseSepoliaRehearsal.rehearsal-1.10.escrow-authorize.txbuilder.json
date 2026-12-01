@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "chainId": "84532",
+  "createdAt": 1796095934425,
+  "meta": {
+    "name": "Cofferdam escrow-authorize (nonce 10)",
+    "description": "authorize(0x841147784FE6B579974Ef2B09b21357e5952ECdD): may create escrows. safeTxHash 0xbac0bb5c4eeb6a47dce2c5cdfe0581b9fb8b4b1002ed7e16deca2f1f43208a6d at nonce 10.",
+    "createdFromSafeAddress": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+    "checksum": "0x06f7a0f1a0d22f84c5762f86a3a4541cf814a4e5f35bc096bc5df4b48bd1f357"
+  },
+  "transactions": [
+    {
+      "to": "0xF02A8b8E0534fE879b0C0540db53Ab0384F66D73",
+      "value": "0",
+      "data": "0xb6a5d7de000000000000000000000000841147784fe6b579974ef2b09b21357e5952ecdd"
+    }
+  ]
+}

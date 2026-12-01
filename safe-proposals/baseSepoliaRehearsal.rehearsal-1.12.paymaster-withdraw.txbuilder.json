@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "chainId": "84532",
+  "createdAt": 1796097582762,
+  "meta": {
+    "name": "Cofferdam paymaster-withdraw (nonce 12)",
+    "description": "withdrawTo(0x6B289c4da7e5221131D3e9B07F271259919823b0, 50000000000000 wei = 0.00005 ETH) from a deposit of 0.00005 ETH. safeTxHash 0xd1a8610275933e00798e41f166efc0095fb3bc9ccd126df5a0a08cdc433adf1f at nonce 12.",
+    "createdFromSafeAddress": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+    "checksum": "0xc375accaac166b4b5c5a3ffcb7a15fe34291e2e67544ee33c700771b0aea1ce7"
+  },
+  "transactions": [
+    {
+      "to": "0x8C1d8dBe1956eBCD1EBD024D7329BdcBC62f7B52",
+      "value": "0",
+      "data": "0x205c28780000000000000000000000006b289c4da7e5221131d3e9b07f271259919823b000000000000000000000000000000000000000000000000000002d79883d2000"
+    }
+  ]
+}

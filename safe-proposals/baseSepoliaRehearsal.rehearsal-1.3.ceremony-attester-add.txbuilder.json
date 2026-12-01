@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "chainId": "84532",
+  "createdAt": 1796093038912,
+  "meta": {
+    "name": "Cofferdam ceremony-attester-add (nonce 3)",
+    "description": "addAttester(0x2CbB474bAc8d55cA03b8FAf1c84e010362E212Ef). safeTxHash 0x4cacfe1a5bc634f6106bc1e97932922c0ed5906a965dd6801c77143a7336915d at nonce 3.",
+    "createdFromSafeAddress": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+    "checksum": "0xcce6cedbf3d74931622b407a7f71715ee3beba557dde119aaf4bc890e5ce1843"
+  },
+  "transactions": [
+    {
+      "to": "0x12aa9E3452febEd8762CF6c0a6f08472D694f773",
+      "value": "0",
+      "data": "0x02bef8470000000000000000000000002cbb474bac8d55ca03b8faf1c84e010362e212ef"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "kind": "cofferdam-safe-proposal-v1",
+  "action": "anchor-registrar-remove",
+  "describe": "removeRegistrar(0xbed40424DcD2F849Bd450CDa26f19FEeC1C379E9)",
+  "chainId": "84532",
+  "safe": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+  "nonce": "8",
+  "safeTxHash": "0x7aab315af0aba69bb75a0a787b8f260fbbbe37b5bf01a1c09d60eb6850fee162",
+  "domainHash": "0xbbca22427aad2d08e386dfe4951af8a10ce53837cb3f1ecaa2b9eb4e3f1c2ef0",
+  "messageHash": "0xe303ff530ad2e546d72ff7482bac404aa8144c9f04c6b7d0f35dca6ca5ccea79",
+  "tx": {
+    "to": "0xBf111b95FD197a23D46EabeaD897A26d6f8B75fC",
+    "value": "0",
+    "data": "0xba904eed000000000000000000000000bed40424dcd2f849bd450cda26f19feec1c379e9",
+    "operation": 0
+  },
+  "checks": [
+    {
+      "kind": "call",
+      "label": "isRegistrar",
+      "to": "0xBf111b95FD197a23D46EabeaD897A26d6f8B75fC",
+      "data": "0xd5db72eb000000000000000000000000bed40424dcd2f849bd450cda26f19feec1c379e9",
+      "returns": [
+        "bool"
+      ],
+      "index": 0,
+      "op": "eq",
+      "value": "false"
+    }
+  ]
+}

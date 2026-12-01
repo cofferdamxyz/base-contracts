@@ -1,0 +1,31 @@
+{
+  "kind": "cofferdam-safe-proposal-v1",
+  "action": "escrow-authorize",
+  "describe": "authorize(0x841147784FE6B579974Ef2B09b21357e5952ECdD): may create escrows",
+  "chainId": "84532",
+  "safe": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+  "nonce": "10",
+  "safeTxHash": "0xbac0bb5c4eeb6a47dce2c5cdfe0581b9fb8b4b1002ed7e16deca2f1f43208a6d",
+  "domainHash": "0xbbca22427aad2d08e386dfe4951af8a10ce53837cb3f1ecaa2b9eb4e3f1c2ef0",
+  "messageHash": "0xa5c2d1c1661d90960e5bef769b59e6d006f0ca5b7aa5f81ade3b4d60974291b4",
+  "tx": {
+    "to": "0xF02A8b8E0534fE879b0C0540db53Ab0384F66D73",
+    "value": "0",
+    "data": "0xb6a5d7de000000000000000000000000841147784fe6b579974ef2b09b21357e5952ecdd",
+    "operation": 0
+  },
+  "checks": [
+    {
+      "kind": "call",
+      "label": "authorizedCallers",
+      "to": "0xF02A8b8E0534fE879b0C0540db53Ab0384F66D73",
+      "data": "0x536fff6c000000000000000000000000841147784fe6b579974ef2b09b21357e5952ecdd",
+      "returns": [
+        "bool"
+      ],
+      "index": 0,
+      "op": "eq",
+      "value": "true"
+    }
+  ]
+}

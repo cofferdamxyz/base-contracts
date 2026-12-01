@@ -1,0 +1,28 @@
+{
+  "kind": "cofferdam-safe-proposal-v1",
+  "action": "paymaster-withdraw",
+  "describe": "withdrawTo(0x6B289c4da7e5221131D3e9B07F271259919823b0, 50000000000000 wei = 0.00005 ETH) from a deposit of 0.00005 ETH",
+  "chainId": "84532",
+  "safe": "0x6B289c4da7e5221131D3e9B07F271259919823b0",
+  "nonce": "12",
+  "safeTxHash": "0xd1a8610275933e00798e41f166efc0095fb3bc9ccd126df5a0a08cdc433adf1f",
+  "domainHash": "0xbbca22427aad2d08e386dfe4951af8a10ce53837cb3f1ecaa2b9eb4e3f1c2ef0",
+  "messageHash": "0x1ccccc43a0a6b3550d626af5a2bdab5082b9c97456890aed1bcc563a07aae8e7",
+  "tx": {
+    "to": "0x8C1d8dBe1956eBCD1EBD024D7329BdcBC62f7B52",
+    "value": "0",
+    "data": "0x205c28780000000000000000000000006b289c4da7e5221131d3e9b07f271259919823b000000000000000000000000000000000000000000000000000002d79883d2000",
+    "operation": 0
+  },
+  "checks": [
+    {
+      "kind": "event",
+      "label": "EntryPoint Withdrawn(0x8C1d8dBe1956eBCD1EBD024D7329BdcBC62f7B52)",
+      "address": "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
+      "topics": [
+        "0xd1c19fbcd4551a5edfb66d43d2e337c04837afda3482b42bdf569a8fccdae5fb",
+        "0x0000000000000000000000008c1d8dbe1956ebcd1ebd024d7329bdcbc62f7b52"
+      ]
+    }
+  ]
+}
