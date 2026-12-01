@@ -70,7 +70,8 @@ import {
 // safe-exec.ts's drills are two transactions each: propose pause then unpause,
 // or adapter-propose then adapter-cancel. On chain 8453 outside the M2
 // dev-key exception the Safe must pass the company Safe's check (Safe v1.4.1,
-// at least 3 owners, threshold 2 or more, no module).
+// at least 3 owners, threshold 2 or more, no module); so must the Base Sepolia
+// rehearsal's, which may list the CofferdamDev wallet.
 
 const DIR = path.join(__dirname, '..', 'safe-proposals');
 

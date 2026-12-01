@@ -102,7 +102,12 @@ async function deployOffMainnet(chainId: bigint) {
 
   const deployer = await getDeployer();
   await assertMainnetSigner(deployer.address);
-  if ((await isRehearsal()) && !process.env.REGISTRY_OWNER?.trim()) throw new Error("REGISTRY_OWNER is required in the rehearsal: its recorded CofferdamSafe; the demo never runs there");
+  if (await isRehearsal()) {
+    // The demo never runs there: the rehearsal's recorded Safe owns the factory, checked before anything is deployed.
+    refuseRecordedGeneration(network.name, chainId, [ESCROW_FACTORY]);
+    const problem = recordedSafeRefusal(process.env.REGISTRY_OWNER?.trim() || 'nothing', readDeployments(network.name, chainId).CofferdamSafe?.address);
+    if (problem) throw new Error(problem);
+  }
   console.log('Network:', network.name);
   console.log('Deployer:', deployer.address);
   const owner = escrowFactoryOwner(process.env, { mainnet: false, deployer: deployer.address });
