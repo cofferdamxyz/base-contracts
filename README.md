@@ -116,7 +116,7 @@ Split by directory; each file's SPDX header is authoritative:
 - `contracts/self/Verifier_vc_and_disclose.sol`: GPL-3.0, vendored from Self.xyz.
 - `contracts/escrow/`, `contracts/company/` and `cli/enterprise/`: MIT since the merge (workspace decision 0109); proprietary before it, in the private repository.
 
-The root [`LICENSE`](LICENSE) is the MIT grant and names the two exceptions.
+The root [`LICENSE`](LICENSE) is the MIT grant; [`NOTICE`](NOTICE) names the two exceptions.
 
 ## Contributing
 

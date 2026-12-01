@@ -15,7 +15,7 @@ interfaces, all MIT except `contracts/identity/zkpassport/ZKPassportSubVerifierC
 registries (`contracts/company/`) and their CLI (`cli/enterprise/`).
 Those were the private submodule `cofferdamxyz/enterprise-contracts` until
 they were merged here with their history (workspace decision 0109, which
-amends decision 0002), under MIT like the core (the root `LICENSE`). Hardhat with TypeScript tests. Design and the byte-level
+amends decision 0002), under MIT like the core (the root `LICENSE`; `NOTICE` names the two exceptions). Hardhat with TypeScript tests. Design and the byte-level
 encoding live in the workspace: `docs/architecture/contracts.md` and
 `docs/architecture/account-encoding.md`.
 
