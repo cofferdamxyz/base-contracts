@@ -13,5 +13,26 @@
   },
   "CofferdamIdentityRegistry": {
     "address": "0x17ff902b13439cAcb13E649DcDC7501be97C8Dd6"
+  },
+  "EntryPoint": {
+    "address": "0x0000000071727De22E5E9d8BAf0edAc6f37da032"
+  },
+  "WebAuthnPasskeyAuthority": {
+    "address": "0x504FBc2285F2e4C41B03283107a8a47Ef697cD9E"
+  },
+  "PartnerPasskeyAuthority": {
+    "address": "0x4923D40c2a2F5911866a1332fe92c2579c48C9f5"
+  },
+  "SessionKeyAuthorityLowManaged": {
+    "address": "0x468eaEA59282eAdb5B7CD6463BA8c6c31df60F44"
+  },
+  "CofferdamModuleRegistry": {
+    "address": "0x00341B18598c0919758d447340d5EeaD80Fe04f9"
+  },
+  "CofferdamCeremonyAttesterRegistry": {
+    "address": "0x12aa9E3452febEd8762CF6c0a6f08472D694f773"
+  },
+  "CofferdamAccountFactory4337": {
+    "address": "0x4Ff853c8dc7e27bfB5Edb4c9814365a495f3cB13"
   }
 }
