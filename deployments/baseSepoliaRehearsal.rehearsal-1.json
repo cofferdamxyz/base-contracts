@@ -34,5 +34,17 @@
   },
   "CofferdamAccountFactory4337": {
     "address": "0x4Ff853c8dc7e27bfB5Edb4c9814365a495f3cB13"
+  },
+  "CofferdamRelayPaymaster": {
+    "address": "0x8C1d8dBe1956eBCD1EBD024D7329BdcBC62f7B52"
+  },
+  "CofferdamHandleAnchor": {
+    "address": "0xBf111b95FD197a23D46EabeaD897A26d6f8B75fC",
+    "txHash": "0x6b417c5c08c103eddc61224a85c98496d6be97584a8ebe10eb7c1edc45a89937",
+    "blockNumber": 65850881,
+    "deployer": "0xC13A3492b6ca314cA607E4497c04878f9799a340"
+  },
+  "CofferdamHandleAnchorSafe": {
+    "address": "0x6B289c4da7e5221131D3e9B07F271259919823b0"
   }
 }
