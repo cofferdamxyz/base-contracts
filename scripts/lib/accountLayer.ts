@@ -1,5 +1,5 @@
 import { ethers, network } from 'hardhat';
-import { assertMainnetOwner, assertMainnetSigner, chainId as nodeChainId, getDeployer, mainnetDelay } from './chain';
+import { assertMainnetOwner, assertMainnetSigner, chainId as nodeChainId, getDeployer, isRehearsal, mainnetDelay } from './chain';
 import { readDeployments, refuseRecordedGeneration } from './deployments';
 import { mainnetRegistryOwner } from './devKeyException';
 import { accountCodeFingerprint, paymasterRelayer } from './paymaster';
@@ -44,6 +44,9 @@ export async function assertTypedCeremonyBuild(): Promise<void> {
  *   dev-key exception, ./devKeyException.ts; the owner is then that wallet or
  *   a Safe it signs for),
  *   and the generation's file must not already hold an account layer.
+ * - The Base Sepolia rehearsal (./rehearsal.ts) takes the mainnet path: the
+ *   Ledger, the recorded 2-of-3 Safe, the identity registry pinned, no
+ *   PasskeyAuthority, no CofferdamPaymaster; only the delays are Sepolia's.
  * - `RECOVERY_DELAY_SECONDS` is the hard-recovery delay pinned into every
  *   account: 72 hours on mainnet, 0 elsewhere by default.
  * - `PROBATION_PERIOD_SECONDS` is the probation of a High added by a High:
@@ -67,12 +70,14 @@ export async function deployAccountLayer(nullifierRegistry?: string): Promise<Re
   const chainId = await nodeChainId();
   // By the chain id the node reports, so a fork of mainnet takes this path too.
   const isMainnet = chainId === 8453n;
+  // The Base Sepolia rehearsal deploys what mainnet does (./rehearsal.ts), with Sepolia's delays.
+  const production = isMainnet || (await isRehearsal());
   await assertMainnetSigner(deployer.address);
   const owner = isMainnet ? mainnetRegistryOwner() : process.env.REGISTRY_OWNER?.trim() || deployer.address;
   if (!ethers.isAddress(owner)) throw new Error(`REGISTRY_OWNER ${owner} is not an address`);
   await assertMainnetOwner(owner, { deployer: deployer.address, recordedSafe: readDeployments(network.name, chainId).CofferdamSafe?.address });
   // CofferdamPaymaster is testnet only; mainnet's is deploy-relay-paymaster.ts.
-  const skipPaymaster = isMainnet;
+  const skipPaymaster = production;
   const relayer = skipPaymaster ? '' : paymasterRelayer(deployer.address);
   const attesters = (process.env.CEREMONY_ATTESTERS || '')
     .split(',')
@@ -82,10 +87,10 @@ export async function deployAccountLayer(nullifierRegistry?: string): Promise<Re
 
   const recorded = readDeployments(network.name, chainId);
   let pinned: string | undefined;
-  if (isMainnet) {
+  if (production) {
     refuseRecordedGeneration(network.name, chainId, ['CofferdamAccountFactory4337', 'CofferdamModuleRegistry']);
     if (nullifierRegistry || process.env.NULLIFIER_REGISTRY?.trim()) {
-      throw new Error("Self's NullifierRegistry never goes to Base mainnet (decision 0080): set IDENTITY_REGISTRY");
+      throw new Error("Self's NullifierRegistry never goes to Base mainnet, nor to its rehearsal (decision 0080): set IDENTITY_REGISTRY");
     }
     // The generation's file is the record: an env value may only repeat it,
     // and the factory's registry is written to the same file below.
@@ -100,7 +105,7 @@ export async function deployAccountLayer(nullifierRegistry?: string): Promise<Re
     }
     const registry = await ethers.getContractAt('CofferdamIdentityRegistry', pinned);
     if ((await ethers.provider.getCode(pinned)) === '0x') throw new Error(`No contract at IDENTITY_REGISTRY ${pinned}`);
-    if ((await registry.REBIND_DELAY()) < 259_200n) throw new Error('The identity registry rebinds in less than 72 hours');
+    if (isMainnet && (await registry.REBIND_DELAY()) < 259_200n) throw new Error('The identity registry rebinds in less than 72 hours');
   } else {
     pinned = nullifierRegistry || process.env.NULLIFIER_REGISTRY?.trim() || recorded.NullifierRegistry?.address;
     if (!pinned || !ethers.isAddress(pinned)) {
@@ -110,7 +115,7 @@ export async function deployAccountLayer(nullifierRegistry?: string): Promise<Re
   }
   const nullifier = pinned;
   const recoveryDelay = await mainnetDelay('RECOVERY_DELAY_SECONDS', 0n);
-  console.log(isMainnet ? 'CofferdamIdentityRegistry (pinned):' : 'NullifierRegistry (pinned):', nullifier);
+  console.log(production ? 'CofferdamIdentityRegistry (pinned):' : 'NullifierRegistry (pinned):', nullifier);
   console.log('recoveryDelay:', recoveryDelay.toString(), 'seconds');
   const probationPeriod = await mainnetDelay('PROBATION_PERIOD_SECONDS', 600n);
   if (probationPeriod >= 2n ** 48n) throw new Error('PROBATION_PERIOD_SECONDS does not fit uint48');
@@ -127,9 +132,9 @@ export async function deployAccountLayer(nullifierRegistry?: string): Promise<Re
   }
 
   const out: Record<string, string> = { EntryPoint: ENTRYPOINT_V07 };
-  // On mainnet the generation's file records the registry its factory pins.
-  if (isMainnet) out.CofferdamIdentityRegistry = nullifier;
-  if (!isMainnet) out.PasskeyAuthority = await deploy('PasskeyAuthority');
+  // On mainnet and in the rehearsal the generation's file records the registry its factory pins.
+  if (production) out.CofferdamIdentityRegistry = nullifier;
+  if (!production) out.PasskeyAuthority = await deploy('PasskeyAuthority');
   out.WebAuthnPasskeyAuthority = await deploy('WebAuthnPasskeyAuthority');
   out.PartnerPasskeyAuthority = await deploy('PartnerPasskeyAuthority');
   out.SessionKeyAuthorityLowManaged = await deploy('SessionKeyAuthority');
@@ -151,7 +156,7 @@ export async function deployAccountLayer(nullifierRegistry?: string): Promise<Re
     probationPeriod,
   ]);
   if (skipPaymaster) {
-    console.log('No CofferdamPaymaster on mainnet: deploy CofferdamRelayPaymaster next (scripts/deploy-relay-paymaster.ts, the Ledger; ruling P9).');
+    console.log('No CofferdamPaymaster here: deploy CofferdamRelayPaymaster next (scripts/deploy-relay-paymaster.ts, the Ledger; ruling P9).');
   } else {
     const fp = await accountCodeFingerprint(out.CofferdamAccountFactory4337, out.WebAuthnPasskeyAuthority);
     console.log('Paymaster relayer:', relayer, '| account code hash:', fp.codeHash, `(${fp.codeSize} bytes, ${fp.maskOffsets.length} masked words)`);

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { ethers, network } from 'hardhat';
-import { chainId as nodeChainId, isLocalFork, readSafe } from './lib/chain';
+import { chainId as nodeChainId, isLocalFork, isRehearsal, readSafe } from './lib/chain';
 import { readDeployments } from './lib/deployments';
 import { DEV_KEY_EXCEPTION, devKeyExceptionRefusal, devKeyExceptionRequested } from './lib/devKeyException';
 import { productionOwnerRefusal } from './lib/productionSafe';
@@ -102,8 +102,9 @@ async function main() {
   const facts = await readSafe(safe);
   const refusal = safeProposeRefusal(safe, facts, accepting ? undefined : recordedSafe);
   if (refusal) throw new Error(refusal);
-  if (chainId === 8453n && !devKeyExceptionRequested()) {
-    const production = productionOwnerRefusal(safe, facts);
+  const rehearsal = await isRehearsal();
+  if (rehearsal || (chainId === 8453n && !devKeyExceptionRequested())) {
+    const production = productionOwnerRefusal(safe, facts, { devWalletAllowed: rehearsal });
     if (production) throw new Error(production);
   }
 
@@ -130,7 +131,7 @@ async function main() {
   if (onChain.toLowerCase() !== hash.toLowerCase()) throw new Error(`The Safe computes ${onChain} for this transaction, not ${hash}`);
   const parts = safeTxHashParts(chainId, safe, tx);
 
-  const generation = chainId === 8453n ? `.${process.env.GENERATION?.trim()}` : '';
+  const generation = chainId === 8453n || rehearsal ? `.${process.env.GENERATION?.trim()}` : '';
   const label = `${network.name}${generation}.${nonce}.${action}`;
   const proposal: SafeProposal = {
     kind: 'cofferdam-safe-proposal-v1',

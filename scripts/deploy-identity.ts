@@ -6,6 +6,7 @@ import {
   getDeployer,
   isBaseMainnetChain,
   isLocalFork,
+  isRehearsal,
   mainnetDelay,
 } from './lib/chain';
 import { readDeployments, refuseRecordedGeneration, writeDeployments } from './lib/deployments';
@@ -40,7 +41,8 @@ import { MOCK_OUTER_VKEY_HASH, outerVerifierPins } from './lib/zkpOuterPins';
 //                           scripts/lib/identity.ts. Off mainnet with no
 //                           ZKP_ROOT_VERIFIER, mocks pin one mock verifier
 //
-//   GENERATION              Base mainnet only: the deployments file, e.g. zkp-test-1
+//   GENERATION              Base mainnet: the deployments file, e.g. zkp-test-1; the Base
+//                           Sepolia rehearsal: rehearsal-<name>
 //   LEDGER_ADDRESS          Base mainnet only: the deployer (hardhat.config.ts)
 //   MAINNET_DEV_KEY_EXCEPTION  zkp-test-1 only, with --network baseDevTest: the
 //                           M2 dev-key exception, the CofferdamDev wallet
@@ -247,7 +249,7 @@ async function main() {
 
   const file = writeDeployments(network.name, chainId, out);
   console.log('Wrote', file);
-  if (mainnet) console.log('Next: the account layer pinned to this registry (deploy-auth.ts with the same GENERATION).');
+  if (mainnet || (await isRehearsal())) console.log('Next: the account layer pinned to this registry (deploy-auth.ts with the same GENERATION).');
 }
 
 main().catch((error) => {

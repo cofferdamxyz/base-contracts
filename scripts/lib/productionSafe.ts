@@ -19,9 +19,11 @@ const isAddress = (a: string) => /^0x[0-9a-fA-F]{40}$/.test(a);
  * Why create-safe.ts may not create this Safe on chain 8453 outside the
  * exception, or null: exactly three distinct owners, threshold 2, and never the
  * CofferdamDev hot wallet (a hot dev key never owns the company's Safe, even
- * for a moment).
+ * for a moment). `devWalletAllowed` is the Base Sepolia rehearsal's throwaway
+ * Safe only (./rehearsal.ts; the founder, 2026-11-30: the wallet stands in for
+ * the Keystone there): the same shape, the wallet allowed.
  */
-export function productionSafeSetupRefusal(owners: string[], threshold: bigint): string | null {
+export function productionSafeSetupRefusal(owners: string[], threshold: bigint, o: { devWalletAllowed?: boolean } = {}): string | null {
   if (owners.length !== PRODUCTION_SAFE.owners) {
     return `The company Safe has exactly ${PRODUCTION_SAFE.owners} owners (the Ledger, the phone, the second hardware wallet); SAFE_OWNERS lists ${owners.length}`;
   }
@@ -31,7 +33,7 @@ export function productionSafeSetupRefusal(owners: string[], threshold: bigint):
   const bad = owners.find((o) => !isAddress(o));
   if (bad) return `SAFE_OWNERS: ${bad} is not an address`;
   if (new Set(owners.map((o) => o.toLowerCase())).size !== owners.length) return 'SAFE_OWNERS lists an owner twice';
-  if (owners.some((o) => same(o, DEV_KEY_EXCEPTION.signer))) {
+  if (!o.devWalletAllowed && owners.some((x) => same(x, DEV_KEY_EXCEPTION.signer))) {
     return `The CofferdamDev hot wallet ${DEV_KEY_EXCEPTION.signer} never owns the company Safe`;
   }
   return null;
@@ -50,12 +52,13 @@ export function productionSafeSetupRefusal(owners: string[], threshold: bigint):
  * `deployer`, which must be one of its owners (the Ledger is; on a fork dry
  * run, create the Safe with the deployer among its owners), and
  * `recordedSafe`, the generation's recorded `CofferdamSafe`, which it must be
- * when one is recorded.
+ * when one is recorded. `devWalletAllowed` is the Base Sepolia rehearsal's, as
+ * in `productionSafeSetupRefusal`.
  */
 export function productionOwnerRefusal(
   owner: string,
   safe: SafeFacts | null,
-  o: { deployer?: string; recordedSafe?: string } = {},
+  o: { deployer?: string; recordedSafe?: string; devWalletAllowed?: boolean } = {},
 ): string | null {
   if (o.recordedSafe && !same(o.recordedSafe, owner)) {
     return `REGISTRY_OWNER ${owner} is not the generation's recorded CofferdamSafe ${o.recordedSafe}`;
@@ -73,7 +76,7 @@ export function productionOwnerRefusal(
   if (safe.threshold < PRODUCTION_SAFE.threshold || safe.threshold > BigInt(safe.owners.length)) {
     return `The Safe ${owner} has threshold ${safe.threshold} over ${safe.owners.length} owners; the company Safe needs at least ${PRODUCTION_SAFE.threshold}`;
   }
-  if (safe.owners.some((o) => same(o, DEV_KEY_EXCEPTION.signer))) {
+  if (!o.devWalletAllowed && safe.owners.some((x) => same(x, DEV_KEY_EXCEPTION.signer))) {
     return `The Safe ${owner} lists the CofferdamDev hot wallet ${DEV_KEY_EXCEPTION.signer}: it is not the company Safe`;
   }
   if (safe.modules === undefined) return `The Safe ${owner}'s modules could not be read`;

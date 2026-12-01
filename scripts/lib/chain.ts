@@ -1,5 +1,6 @@
 import { ethers, network } from 'hardhat';
 import { productionOwnerRefusal } from './productionSafe';
+import { isRehearsalNetwork, rehearsalRefusal } from './rehearsal';
 import { readSafeFacts } from './safeFacts';
 import {
   DEV_KEY_EXCEPTION,
@@ -73,6 +74,18 @@ export function isForkTransportError(error: unknown): boolean {
   return message.includes('Fork Error: Transport');
 }
 
+/**
+ * The run is the Base Sepolia rehearsal (./rehearsal.ts), by its network; throws
+ * when the network, the chain the node reports and GENERATION do not go
+ * together. It takes the production generation's path with Base Sepolia's short
+ * delays and mocks.
+ */
+export async function isRehearsal(): Promise<boolean> {
+  const refusal = rehearsalRefusal(network.name, await chainId(), process.env.GENERATION);
+  if (refusal) throw new Error(refusal);
+  return isRehearsalNetwork(network.name);
+}
+
 /** Throw on Base mainnet (or a fork of it): for scripts whose contracts never go there. */
 export async function refuseMainnet(what: string): Promise<void> {
   if (await isBaseMainnetChain()) {
@@ -89,12 +102,26 @@ export async function refuseMainnet(what: string): Promise<void> {
  * MAINNET_DEV_KEY_EXCEPTION=zkp-test-1 the deployer must be the CofferdamDev
  * wallet, GENERATION zkp-test-1 and the network `baseDevTest`. A local fork
  * runs the same checks, then says that this is a dry run.
+ *
+ * The Base Sepolia rehearsal is the Ledger's too: its live network takes no
+ * private key, and this checks that the signer is LEDGER_ADDRESS.
  */
 export async function assertMainnetSigner(signer: string): Promise<void> {
+  const rehearsal = await isRehearsal(); // a rehearsal GENERATION on any other network stops here
   if (!(await isBaseMainnetChain())) {
     if (devKeyExceptionRequested()) {
       throw new Error(`${DEV_KEY_EXCEPTION.env} is for Base mainnet (chain 8453) only; unset it`);
     }
+    if (!rehearsal) return;
+    if (await isLocalFork()) {
+      console.log(`DRY RUN: the Base Sepolia rehearsal on a local fork (${network.name}); nothing reaches Base Sepolia.`);
+      return;
+    }
+    const listed = (network.config as { ledgerAccounts?: string[] }).ledgerAccounts ?? [];
+    if (!listed.some((a) => a.toLowerCase() === signer.toLowerCase())) {
+      throw new Error(`The rehearsal's deployer is the Ledger (LEDGER_ADDRESS); got ${signer}`);
+    }
+    console.log(`REHEARSAL ${process.env.GENERATION?.trim()}: Base Sepolia, from the Ledger ${signer}.`);
     return;
   }
   const fork = await isLocalFork();
@@ -162,7 +189,7 @@ export async function getDeployer() {
   }
   const [deployer] = await ethers.getSigners();
   if (!deployer) {
-    throw new Error(`No signer on ${network.name}: Base mainnet signs with the Ledger only; set LEDGER_ADDRESS (decision 0080)`);
+    throw new Error(`No signer on ${network.name}: it signs with the Ledger only; set LEDGER_ADDRESS (decision 0080)`);
   }
   return deployer;
 }
@@ -179,10 +206,16 @@ export async function readSafe(address: string): Promise<SafeFacts | null> {
  * v1.4.1 with at least three owners, threshold 2 or more and no module, the
  * deployer among its owners, and the generation's recorded CofferdamSafe when
  * one is recorded (./productionSafe.ts; the founder's ruling of 2026-11-26).
- * A no-op off chain 8453.
+ * The Base Sepolia rehearsal's throwaway Safe passes the company Safe's check
+ * too, with the CofferdamDev wallet allowed among its owners. A no-op elsewhere.
  */
 export async function assertMainnetOwner(owner: string, o: { deployer: string; recordedSafe?: string }): Promise<void> {
-  if (!(await isBaseMainnetChain())) return;
+  if (!(await isBaseMainnetChain())) {
+    if (!(await isRehearsal())) return;
+    const refused = productionOwnerRefusal(owner, await readSafe(owner), { ...o, devWalletAllowed: true });
+    if (refused) throw new Error(refused);
+    return;
+  }
   const facts = await readSafe(owner);
   const refusal = devKeyExceptionRequested() ? exceptionOwnerRefusal(owner, facts) : productionOwnerRefusal(owner, facts, o);
   if (refusal) throw new Error(refusal);

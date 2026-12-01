@@ -6,6 +6,7 @@ import {
   chainId as nodeChainId,
   getDeployer,
   isLocalFork,
+  isRehearsal,
   readSafe,
 } from './lib/chain';
 import { deploymentsPath, handlesDeploymentsPath, readDeployments, refuseRecordedGeneration } from './lib/deployments';
@@ -22,6 +23,8 @@ import { RELAY_PAYMASTER } from './lib/relayPaymaster';
 // - Base Sepolia (or a local node that is not chain 8453): owned from its first
 //   block by a Safe v1.4.1, the plane's registrar key listed, Sepolia's short
 //   delays (scripts/lib/handleAnchorDeploy.ts). Variables below.
+//   The Base Sepolia rehearsal (scripts/lib/rehearsal.ts, GENERATION=rehearsal-<name>)
+//   takes this path from the Ledger, owned by its recorded 2-of-3 CofferdamSafe.
 // - Base mainnet, chain 8453 (`--network base` with the Ledger, or a fork dry
 //   run `--network baseFork`): see `mainnet()` below
 //   (scripts/lib/handleAnchorMainnet.ts).
@@ -64,9 +67,16 @@ async function main() {
   const safe = process.env.HANDLE_ANCHOR_SAFE?.trim() || recorded.CofferdamHandleAnchorSafe?.address || recorded.CofferdamSafe?.address;
   if (!safe) throw new Error(`No Safe: set HANDLE_ANCHOR_SAFE, or create one with yarn safe:create:sepolia (records CofferdamSafe in deployments/${network.name}.json)`);
 
+  const rehearsal = await isRehearsal();
+  if (rehearsal) {
+    await assertMainnetSigner(deployer.address);
+    refuseRecordedGeneration(network.name, chainId, ['CofferdamHandleAnchor']);
+    await assertMainnetOwner(safe, { deployer: deployer.address, recordedSafe: recorded.CofferdamSafe?.address });
+  }
+
   // The plane's relayer may never be the registrar: the recorded paymaster's, and RELAYER_ADDRESS.
   const relayers: string[] = [];
-  const paymaster = recorded.CofferdamPaymaster?.address;
+  const paymaster = (recorded.CofferdamPaymaster ?? recorded[RELAY_PAYMASTER])?.address;
   if (paymaster && (await ethers.provider.getCode(paymaster)) !== '0x') {
     const relayer: string = await new ethers.Contract(paymaster, ['function relayer() view returns (address)'], ethers.provider).relayer();
     console.log(`  the recorded paymaster's relayer: ${relayer}`);
@@ -95,12 +105,13 @@ async function main() {
       const file = deploymentsPath(network.name, chainId);
       recordHandleAnchor(file, d);
       console.log('Wrote', file);
+      if (rehearsal) return console.log('A rehearsal anchor: the plane, the app and the docs keep the live one.');
       console.log('The plane (cofferdam-api, the Sepolia vars):');
       for (const line of planeEnvLines(d)) console.log(`  ${line}`);
     },
     log: (line) => console.log(line),
   });
-  if (!deployed) return;
+  if (!deployed || rehearsal) return;
 
   console.log(
     [

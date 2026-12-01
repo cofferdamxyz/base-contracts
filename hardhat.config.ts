@@ -44,6 +44,9 @@ const BASE_FORK_BLOCK = process.env.BASE_FORK_BLOCK?.trim() ? Number(process.env
 // network stays local, and the scripts ask the node itself whether it is a fork.
 const BASE_FORK_PORT = process.env.BASE_FORK_PORT?.trim() || '8546';
 if (!/^[0-9]{2,5}$/.test(BASE_FORK_PORT)) throw new Error(`hardhat.config.ts: BASE_FORK_PORT is a port number; got ${BASE_FORK_PORT}`);
+// `rehearsalFork`'s port on 127.0.0.1, 8545 by default (`yarn node:start`).
+const REHEARSAL_FORK_PORT = process.env.REHEARSAL_FORK_PORT?.trim() || '8545';
+if (!/^[0-9]{2,5}$/.test(REHEARSAL_FORK_PORT)) throw new Error(`hardhat.config.ts: REHEARSAL_FORK_PORT is a port number; got ${REHEARSAL_FORK_PORT}`);
 
 const config: HardhatUserConfig = {
   defaultNetwork: 'hardhat',
@@ -99,6 +102,26 @@ const config: HardhatUserConfig = {
       url: process.env.BASE_SEPOLIA_RPC_URL || 'https://sepolia.base.org',
       chainId: 84532,
       accounts: [PRIVATE_KEY],
+    },
+
+    // The Base Sepolia rehearsal (scripts/lib/rehearsal.ts): the Ledger only,
+    // never a private key, and its own deployments file per GENERATION
+    // (rehearsal-<name>). `baseSepolia` above stays the live testnet's.
+    baseSepoliaRehearsal: {
+      url: process.env.BASE_SEPOLIA_RPC_URL || 'https://sepolia.base.org',
+      chainId: 84532,
+      accounts: [],
+      ledgerAccounts: LEDGER_ACCOUNTS,
+    },
+
+    // A local fork of Base Sepolia (`yarn node:start`), for the rehearsal's dry
+    // run: anvil's unlocked accounts, or the Ledger with LEDGER_ADDRESS.
+    rehearsalFork: {
+      url: `http://127.0.0.1:${REHEARSAL_FORK_PORT}`,
+      chainId: 84532,
+      timeout: 600_000,
+      accounts: 'remote',
+      ledgerAccounts: LEDGER_ACCOUNTS,
     },
 
     // Base mainnet: the Ledger only, never a private key.

@@ -1,6 +1,6 @@
 import { ethers, network } from 'hardhat';
 import { ENTRYPOINT_V07 } from './lib/accountLayer';
-import { assertMainnetOwner, assertMainnetSigner, chainId as nodeChainId, getDeployer, readSafe } from './lib/chain';
+import { assertMainnetOwner, assertMainnetSigner, chainId as nodeChainId, getDeployer, isRehearsal, readSafe } from './lib/chain';
 import { readDeployments, refuseRecordedGeneration, writeDeployments } from './lib/deployments';
 import { relayerAnchorRefusal } from './lib/safeProposal';
 import { DEV_KEY_EXCEPTION, devKeyExceptionRequested, mainnetRegistryOwner } from './lib/devKeyException';
@@ -18,7 +18,8 @@ import { RELAY_PAYMASTER, relayPaymasterMaxCost, relayPaymasterRelayer, relayerR
 // dev-key exception. Off mainnet (a local node, or Base Sepolia for the
 // rehearsal with a throwaway 2-of-3 Safe) the usual signer deploys it.
 //
-//   GENERATION              Base mainnet: the generation's deployments file, which records
+//   GENERATION              Base mainnet, or the Base Sepolia rehearsal (rehearsal-<name>, through
+//                           the Ledger): the generation's deployments file, which records
 //                           the factory and the WebAuthn module (deploy-auth.ts first)
 //   REGISTRY_OWNER          the owner: the company Safe on Base mainnet, checked on chain
 //                           (Safe v1.4.1, at least 3 owners, threshold at least 2, no module);
@@ -58,14 +59,16 @@ async function main() {
   }
   const maxCost = relayPaymasterMaxCost(process.env.PAYMASTER_MAX_COST_WEI, { mainnet, local });
 
-  if (mainnet) refuseRecordedGeneration(network.name, chainId, [RELAY_PAYMASTER]);
+  // A no-op off the generation networks (Base mainnet, the Base Sepolia rehearsal).
+  refuseRecordedGeneration(network.name, chainId, [RELAY_PAYMASTER]);
+  const generational = mainnet || (await isRehearsal());
   const recorded = readDeployments(network.name, chainId);
   const anchorRefusal = await relayerAnchorRefusal(ethers.provider, recorded.CofferdamHandleAnchor?.address, relayer);
   if (anchorRefusal) throw new Error(anchorRefusal);
   const pick = (name: string, env: string | undefined, file: string | undefined): string => {
     const v = env?.trim();
-    if (mainnet && v && file && v.toLowerCase() !== file.toLowerCase()) throw new Error(`${name} ${v} differs from the generation's ${file}`);
-    if (mainnet && v && !file) throw new Error(`${name} is not recorded in the generation's file: deploy the account layer first (deploy-auth.ts)`);
+    if (generational && v && file && v.toLowerCase() !== file.toLowerCase()) throw new Error(`${name} ${v} differs from the generation's ${file}`);
+    if (generational && v && !file) throw new Error(`${name} is not recorded in the generation's file: deploy the account layer first (deploy-auth.ts)`);
     const address = v || file;
     if (!address || !ethers.isAddress(address)) throw new Error(`No ${name}: deploy the account layer first, or set it`);
     return ethers.getAddress(address);

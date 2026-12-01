@@ -1,6 +1,6 @@
 import { ethers, network } from 'hardhat';
 import type { Signer } from 'ethers';
-import { BASE_MAINNET_CHAIN_ID, assertMainnetSigner, chainId as nodeChainId, getDeployer, refuseMainnet } from './lib/chain';
+import { BASE_MAINNET_CHAIN_ID, assertMainnetSigner, chainId as nodeChainId, getDeployer, isRehearsal, refuseMainnet } from './lib/chain';
 import { readDeployments, refuseRecordedGeneration, writeDeployments } from './lib/deployments';
 import {
   ESCROW_FACTORY,
@@ -102,6 +102,7 @@ async function deployOffMainnet(chainId: bigint) {
 
   const deployer = await getDeployer();
   await assertMainnetSigner(deployer.address);
+  if ((await isRehearsal()) && !process.env.REGISTRY_OWNER?.trim()) throw new Error("REGISTRY_OWNER is required in the rehearsal: its recorded CofferdamSafe; the demo never runs there");
   console.log('Network:', network.name);
   console.log('Deployer:', deployer.address);
   const owner = escrowFactoryOwner(process.env, { mainnet: false, deployer: deployer.address });

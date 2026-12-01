@@ -39,6 +39,8 @@ encoding live in the workspace: `docs/architecture/contracts.md` and
   Procedure: `docs/runbooks/sepolia-deploys.md`; Base mainnet:
   `docs/runbooks/mainnet-deploys.md` (the Ledger only, chain-id guards, one
   deployments file per generation; decision 0080).
+- A Base Sepolia rehearsal (`GENERATION=rehearsal-<name>`, the networks of
+  `scripts/lib/rehearsal.ts`) is thrown away: its own deployments file, no mirror.
 - Contract naming follows `Cofferdam*` (`rules/cofferdam-sdk.md`);
   identity rules are `rules/cofferdam-identity.md`, both in the `cofferdam`
   repository (`../` on the Mac, `../cofferdam/` in a cloud session).
