@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { ethers } from 'hardhat';
-import { setPaymasterRelayer } from '../scripts/lib/setRelayer';
+import { MIN_RELAYER_BALANCE, readRetrying, setPaymasterRelayer } from '../scripts/lib/setRelayer';
 
 describe('setPaymasterRelayer (Base Sepolia paymaster)', function () {
   async function deploy() {
@@ -34,6 +34,13 @@ describe('setPaymasterRelayer (Base Sepolia paymaster)', function () {
     expect(lines.join('\n')).to.match(/nothing sent/);
   });
 
+  it('retries a read the RPC cannot answer yet, and gives up after its attempts', async function () {
+    let calls = 0;
+    expect(await readRetrying(async () => (++calls < 3 ? Promise.reject(new Error('unknown block')) : 'ok'), 1)).to.equal('ok');
+    expect(calls).to.equal(3);
+    await refused(readRetrying(async () => Promise.reject(new Error('unknown block')), 1, 2), /unknown block/);
+  });
+
   it('refuses a signer that is not the owner, a stale plan and a no-op', async function () {
     const { pm, relayer, other, run } = await deploy();
     await refused(run({ signer: other }), /does not own the paymaster/);
@@ -48,7 +55,10 @@ describe('setPaymasterRelayer (Base Sepolia paymaster)', function () {
     const { owner, pm, relayer, next, entryPoint, run } = await deploy();
     await refused(run({ relayer: owner.address }), /is the owner/);
     await refused(run({ relayer: await entryPoint.getAddress() }), /is a contract/);
-    await refused(run({ relayer: ethers.Wallet.createRandom().address }), /holds no ETH/);
+    const poor = ethers.Wallet.createRandom().address;
+    await refused(run({ relayer: poor }), /holds 0.0 ETH, under/);
+    await owner.sendTransaction({ to: poor, value: MIN_RELAYER_BALANCE - 1n });
+    await refused(run({ relayer: poor }), /under 0.0005/);
     await refused(run({ paymaster: ethers.Wallet.createRandom().address }), /has no code/);
     const anchor = await (await ethers.getContractFactory('CofferdamHandleAnchor')).deploy(owner.address, 600, 1800, 3600, 600, [next.address]);
     await refused(run({ anchor: await anchor.getAddress() }), /is a registrar/);

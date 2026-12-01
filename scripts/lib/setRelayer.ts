@@ -11,6 +11,9 @@ const PAYMASTER_ABI = [
   'function setRelayer(address newRelayer)',
 ];
 
+/** What a relayer must hold: tens of sponsored ops on Base Sepolia, whose ops cost a few millionths of an ETH. */
+export const MIN_RELAYER_BALANCE = ethers.parseEther('0.0005');
+
 export type SetRelayerInput = {
   signer: ethers.Signer;
   paymaster: string;
@@ -20,6 +23,8 @@ export type SetRelayerInput = {
   anchor: string | undefined;
   dryRun: boolean;
   log?: (line: string) => void;
+  /** Between two reads of a block the RPC does not hold yet. */
+  retryMs?: number;
 };
 
 function address(name: string, value: string | undefined): string {
@@ -31,7 +36,9 @@ function address(name: string, value: string | undefined): string {
 /**
  * Point Base Sepolia's `CofferdamPaymaster` (decision 0071) at another relayer
  * and read it back. The owner signs. Every sponsored op from the old relayer
- * fails from that block, so the plane switches signers right after.
+ * fails from that block and reverts if it is still in flight, so the plane
+ * switches signers first and its last transaction from the old relayer mines;
+ * until this runs, the new relayer's ops are refused before they are sent.
  */
 export async function setPaymasterRelayer(input: SetRelayerInput): Promise<string | null> {
   const log = input.log ?? console.log;
@@ -51,7 +58,9 @@ export async function setPaymasterRelayer(input: SetRelayerInput): Promise<strin
     (await relayerAnchorRefusal(provider, input.anchor, relayer));
   if (refusal) throw new Error(refusal);
   const balance = await provider.getBalance(relayer);
-  if (balance === 0n) throw new Error(`The relayer ${relayer} holds no ETH: it pays handleOps' gas first, so fund it before the switch`);
+  if (balance < MIN_RELAYER_BALANCE) {
+    throw new Error(`The relayer ${relayer} holds ${ethers.formatEther(balance)} ETH, under ${ethers.formatEther(MIN_RELAYER_BALANCE)}: it pays handleOps' gas first, so fund it before the switch`);
+  }
 
   const ep = new ethers.Contract(entryPoint, ['function balanceOf(address) view returns (uint256)'], provider);
   log(`paymaster ${input.paymaster}: owner ${owner}, deposit ${ethers.formatEther(await ep.balanceOf(input.paymaster))} ETH`);
@@ -65,8 +74,22 @@ export async function setPaymasterRelayer(input: SetRelayerInput): Promise<strin
   log(`setRelayer ${tx.hash}`);
   const receipt = await tx.wait();
   // Read at the block the transaction mined in: a load-balanced RPC may answer from an older head.
-  const after: string = await pm.relayer({ blockTag: receipt.blockNumber });
+  const after = await readRetrying(() => pm.relayer({ blockTag: receipt.blockNumber }), input.retryMs ?? 2000).catch(() => {
+    throw new Error(`setRelayer ${tx.hash} mined in block ${receipt.blockNumber}, but it could not be read back: read relayer() before anything else`);
+  });
   if (!same(after, relayer)) throw new Error(`The relayer reads ${after} at block ${receipt.blockNumber}, not ${relayer}`);
   log(`relayer reads ${after} at block ${receipt.blockNumber}`);
   return tx.hash;
+}
+
+/** A read retried: the RPC's node may not hold the transaction's block yet. */
+export async function readRetrying<T>(read: () => Promise<T>, retryMs: number, attempts = 5): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await read();
+    } catch (error) {
+      if (attempt >= attempts) throw error;
+      await new Promise((resolve) => setTimeout(resolve, retryMs));
+    }
+  }
 }
