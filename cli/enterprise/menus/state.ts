@@ -42,9 +42,9 @@ export async function stateDashboard(rpcUrl: string, wallet: PrefundedWallet): P
     String(c.escrows.length),
     c.orgTree ? String(c.orgTree.employees.length) : '—',
     c.orgTree?.merkleRoot ? c.orgTree.merkleRoot.slice(0, 12) + '...' : '—',
-    c.circleMintAmount || '—',
+    c.usdcMintAmount || '—',
   ]);
-  printTable(['Domain', 'Wallet', 'Status', 'Escrows', 'Employees', 'OrgRoot', 'Circle Mint'], rows);
+  printTable(['Domain', 'Wallet', 'Status', 'Escrows', 'Employees', 'OrgRoot', 'USDC Mint'], rows);
 
   // ── Escrow breakdown ─────────────────────────────────────────────────
   let totalEscrows = 0;

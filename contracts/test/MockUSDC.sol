@@ -5,8 +5,7 @@ import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 /// @title USDC
 /// @notice Simple ERC20 with 6 decimals and unrestricted mint.
-///         Mimics the USDC that Circle DAA would mint to the company wallet
-///         in production. For local fork testing only.
+///         Stands in for USDC. For local fork and Sepolia testing only.
 contract USDC is ERC20 {
     uint8 private constant _DECIMALS = 6;
 

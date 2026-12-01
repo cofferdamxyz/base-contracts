@@ -3,7 +3,7 @@ import { select } from '@inquirer/prompts';
 import { loadState } from './lib/config';
 import { getWallets } from './lib/wallets';
 import { printHeader, printKV, printWarn, fmtAddr, fmtUsdc } from './lib/format';
-import { deployMenu, circleMintMenu } from './menus/deploy';
+import { deployMenu, usdcMintMenu } from './menus/deploy';
 import { companyMenu } from './menus/company';
 import { orgTreeMenu } from './menus/orgtree';
 import { spotMenu } from './menus/spot';
@@ -61,8 +61,8 @@ async function main(): Promise<void> {
       message: '\nEnterprise menu:',
       choices: [
         { name: '📊 Dashboard — full state overview', value: 'dashboard' },
-        { name: '🚀 Deploy contracts + simulated Circle DAA USDC', value: 'deploy' },
-        { name: '💵 Circle DAA mint — mint USDC for company', value: 'mint' },
+        { name: '🚀 Deploy contracts + mock USDC', value: 'deploy' },
+        { name: '💵 Mint mock USDC for company', value: 'mint' },
         { name: '🏢 Company — register, info, pause', value: 'company' },
         { name: '🌳 Org tree — CSV import, build Merkle, publish root', value: 'orgtree' },
         { name: '⚡ Spot escrow — create, fund, check-in/out, release', value: 'spot' },
@@ -85,7 +85,7 @@ async function main(): Promise<void> {
           await deployMenu(rpcUrl, wallet);
           break;
         case 'mint':
-          await circleMintMenu(rpcUrl, wallet);
+          await usdcMintMenu(rpcUrl, wallet);
           break;
         case 'company':
           await companyMenu(rpcUrl, wallet);

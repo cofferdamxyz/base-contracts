@@ -62,9 +62,9 @@ export interface Company {
   registeredTxHash: string;
   orgTree?: OrgTree;
   escrows: EscrowRecord[];
-  circleMintAddress?: string;  // USDC contract deployed for this company (simulated DAA)
-  circleMintTxHash?: string;
-  circleMintAmount?: string;
+  usdcMintAddress?: string;  // USDC contract deployed for this company (mock)
+  usdcMintTxHash?: string;
+  usdcMintAmount?: string;
 }
 
 export interface EnterpriseState {
@@ -74,7 +74,7 @@ export interface EnterpriseState {
   escrowFactory?: string;
   usdcAddress?: string;
 
-  // USDC deployment (simulated Circle DAA)
+  // Mock USDC deployment
   usdc?: {
     address: string;
     name: string;

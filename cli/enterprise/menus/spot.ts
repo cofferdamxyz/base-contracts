@@ -182,7 +182,7 @@ async function fundEscrow(rpcUrl: string): Promise<void> {
 
   if (balance < amount) {
     printError(`Insufficient USDC. Have ${fmtUsdc(balance)}, need ${fmtUsdc(amount)}.`);
-    printWarn('Run "Circle DAA mint" to mint more USDC.');
+    printWarn('Run "Mint mock USDC" to mint more USDC.');
     return;
   }
 

@@ -169,10 +169,10 @@ async function companyInfo(rpcUrl: string, wallet: PrefundedWallet): Promise<voi
     printTable(['Address', 'Type', 'State', 'Amount'], rows);
   }
 
-  if (company.circleMintAmount) {
-    console.log('\n  Circle DAA (simulated):');
-    printKV('Mint amount', company.circleMintAmount + ' USDC');
-    printKV('Mint tx', company.circleMintTxHash || '—');
+  if (company.usdcMintAmount) {
+    console.log('\n  Mock USDC:');
+    printKV('Mint amount', company.usdcMintAmount + ' USDC');
+    printKV('Mint tx', company.usdcMintTxHash || '—');
   }
 }
 

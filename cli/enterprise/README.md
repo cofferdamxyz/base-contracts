@@ -26,7 +26,7 @@ This file is the single source of truth for the CLI session — it tracks:
 - Company registrations (domain → companyAnchor, wallet, pause state)
 - Org trees (employees, Merkle root, generation, publish tx)
 - Escrow records (address, type, state, amount, worker, tx hashes)
-- Circle DAA mint records (simulated)
+- Mock USDC mint records
 
 ## Wallets
 
@@ -50,12 +50,12 @@ Uses Anvil's 10 prefunded accounts derived from the standard test mnemonic:
 ### 1. Deploy Contracts + USDC
 
 Deploy `CofferdamCompanyRegistry`, `CofferdamCorporateRegistry`, `EscrowFactory`, and
-a mock USDC contract (simulates Circle DAA mint contract). All addresses saved to state.
+a mock USDC contract. All addresses saved to state.
 
-### 2. Circle DAA Mint
+### 2. Mint mock USDC
 
-Mint USDC to the deployer wallet for a specific company. In production, this maps to
-Circle's DAA mint-to-company flow — one USDC contract per enterprise client.
+Mint USDC to the deployer wallet for a specific company. In production a
+company funds its own Safe with USDC from any source it controls.
 
 ### 3. Register Company
 
@@ -117,7 +117,7 @@ cli/enterprise/
 │   ├── provisioning.ts   # Deterministic wallet provisioning per employee
 │   └── csv.ts            # Workday CSV parser + sample generator
 └── menus/
-    ├── deploy.ts         # Contract deployment + Circle DAA mint
+    ├── deploy.ts         # Contract deployment + mock USDC mint
     ├── company.ts        # Company registration, info, pause
     ├── orgtree.ts        # CSV import, manual build, Merkle, publish root, proof gen
     ├── spot.ts           # Spot escrow full lifecycle
@@ -141,4 +141,4 @@ cli/enterprise/
 - **companyAnchor**: `keccak256("cofferdam-company-v1" || canonicalDomain)` — global, immutable,
   domain-derived on-chain identity. Distinct from `companyRef` used in Cofferdam's local data model.
 - **DNS proof**: `TXT _cofferdam-verify.<domain> = cofferdam-site-verification=<hash>`
-- **Circle DAA**: One USDC contract per enterprise client (simulated here with mock ERC20)
+- **USDC**: a mock ERC20 here; in production the company funds its own Safe

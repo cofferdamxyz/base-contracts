@@ -17,15 +17,15 @@ export async function deployMenu(rpcUrl: string, wallet: PrefundedWallet): Promi
   printKV('USDC', state.usdcAddress || 'not deployed');
 
   const action = await confirm({
-    message: '\nDeploy all enterprise contracts + simulated Circle DAA USDC?',
+    message: '\nDeploy all enterprise contracts + mock USDC?',
     default: true,
   });
   if (!action) return;
 
   const signer = createSigner(wallet, rpcUrl);
 
-  // ── 1. Deploy USDC (simulated Circle DAA) ────────────────────────────
-  printHeader('Step 1: Deploy USDC (Simulated Circle DAA)');
+  // ── 1. Deploy mock USDC ────────────────────────────
+  printHeader('Step 1: Deploy mock USDC');
 
   const useExisting = state.usdcAddress
     ? await confirm({ message: `USDC already at ${fmtAddr(state.usdcAddress)}. Reuse?`, default: true })
@@ -54,7 +54,7 @@ export async function deployMenu(rpcUrl: string, wallet: PrefundedWallet): Promi
         deployedAt: new Date().toISOString(),
       };
     });
-    printSuccess('USDC deployed (simulates Circle DAA mint contract)');
+    printSuccess('USDC deployed (mock)');
   }
 
   // ── 2. Deploy CompanyRegistry ────────────────────────────────────────
@@ -90,16 +90,16 @@ export async function deployMenu(rpcUrl: string, wallet: PrefundedWallet): Promi
   console.log(`\n  State saved to .cofferdam-enterprise.json`);
 }
 
-// ── Simulated Circle DAA mint ──────────────────────────────────────────
+// ── Mock USDC mint ──────────────────────────────────────────
 
-export async function circleMintMenu(rpcUrl: string, wallet: PrefundedWallet): Promise<void> {
+export async function usdcMintMenu(rpcUrl: string, wallet: PrefundedWallet): Promise<void> {
   const state = loadState();
   if (!state.usdcAddress) {
     printWarn('USDC not deployed. Run deploy first.');
     return;
   }
 
-  printHeader('Simulated Circle DAA Mint');
+  printHeader('Mock USDC mint');
 
   const domain = await input({ message: 'Company domain to mint for:' });
   const canonicalDomain = domain.toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '');
@@ -118,7 +118,7 @@ export async function circleMintMenu(rpcUrl: string, wallet: PrefundedWallet): P
   printKV('Amount', fmtUsdc(amount));
   printKV('USDC contract', fmtAddr(state.usdcAddress));
 
-  const ok = await confirm({ message: 'Mint USDC to company treasury? (simulates Circle DAA mint-to-company)' });
+  const ok = await confirm({ message: 'Mint USDC to company treasury? (mock)' });
   if (!ok) return;
 
   const signer = createSigner(wallet, rpcUrl);
@@ -135,9 +135,9 @@ export async function circleMintMenu(rpcUrl: string, wallet: PrefundedWallet): P
 
   updateState(s => {
     if (s.companies[canonicalDomain]) {
-      s.companies[canonicalDomain].circleMintAddress = state.usdcAddress;
-      s.companies[canonicalDomain].circleMintTxHash = tx.hash;
-      s.companies[canonicalDomain].circleMintAmount = amountStr;
+      s.companies[canonicalDomain].usdcMintAddress = state.usdcAddress;
+      s.companies[canonicalDomain].usdcMintTxHash = tx.hash;
+      s.companies[canonicalDomain].usdcMintAmount = amountStr;
     }
   });
 
