@@ -1,5 +1,17 @@
 {
   "CofferdamSafe": {
     "address": "0x6B289c4da7e5221131D3e9B07F271259919823b0"
+  },
+  "MockZKPassportRootVerifier": {
+    "address": "0xF38E91646C6bDE500982C21dD78922045C285cB0"
+  },
+  "MockZKPassportHelper": {
+    "address": "0x32F66262193847bdeCB4D37509975eAe8A6BA084"
+  },
+  "ZKPassportEvidenceAdapter": {
+    "address": "0xEeC8f611b647Fd839F8387A820003d18c367bCc2"
+  },
+  "CofferdamIdentityRegistry": {
+    "address": "0x17ff902b13439cAcb13E649DcDC7501be97C8Dd6"
   }
 }
