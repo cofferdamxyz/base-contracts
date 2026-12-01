@@ -4,6 +4,7 @@ import '@nomicfoundation/hardhat-ledger';
 import 'dotenv/config';
 import { computeAddress } from 'ethers';
 import { assertNoMainnetKeys, devKeyAccounts } from './scripts/lib/devKeyException';
+import { LEDGER_ONLY_NETWORKS, LedgerOnlyProvider } from './scripts/lib/ledgerOnly';
 import { RetryEmptyReadsProvider } from './scripts/lib/rpcRetry';
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -31,6 +32,8 @@ const PRIVATE_KEY = process.env.DEPLOYER_PRIVATE_KEY || PUBLIC_DEV_KEY;
 // GENERATION=zkp-test-1 are set and the key is the CofferdamDev wallet's
 // (0x2c8A…6AB2). Temporary, MVP only, never production.
 const DEV_KEY_ACCOUNTS = devKeyAccounts(process.env, computeAddress);
+// A Ledger network says `accounts: 'remote'`, never `[]`, and the live ones take
+// LEDGER_ADDRESS's account only (scripts/lib/ledgerOnly.ts says why).
 const LEDGER_ACCOUNTS = process.env.LEDGER_ADDRESS?.trim() ? [process.env.LEDGER_ADDRESS.trim()] : [];
 const BASE_RPC_URL = process.env.BASE_RPC_URL || 'https://mainnet.base.org';
 
@@ -110,7 +113,7 @@ const config: HardhatUserConfig = {
     baseSepoliaRehearsal: {
       url: process.env.BASE_SEPOLIA_RPC_URL || 'https://sepolia.base.org',
       chainId: 84532,
-      accounts: [],
+      accounts: 'remote',
       ledgerAccounts: LEDGER_ACCOUNTS,
     },
 
@@ -128,7 +131,7 @@ const config: HardhatUserConfig = {
     base: {
       url: BASE_RPC_URL,
       chainId: 8453,
-      accounts: [],
+      accounts: 'remote',
       ledgerAccounts: LEDGER_ACCOUNTS,
     },
 
@@ -171,6 +174,13 @@ extendProvider(async (provider, _config, network) =>
   // The cast: Hardhat's ProviderWrapper types listeners() as Function[], its
   // EIP1193Provider as (...args) => void; the object is the same.
   network === 'hardhat' ? provider : (new RetryEmptyReadsProvider(provider) as unknown as typeof provider),
+);
+
+// Outside the Ledger plugin: on the live Ledger networks the only account is LEDGER_ADDRESS.
+extendProvider(async (provider, resolved, network) =>
+  LEDGER_ONLY_NETWORKS.includes(network)
+    ? (new LedgerOnlyProvider(provider, network, resolved.networks[network].ledgerAccounts ?? []) as unknown as typeof provider)
+    : provider,
 );
 
 export default config;

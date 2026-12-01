@@ -70,7 +70,7 @@ describe('the Base Sepolia rehearsal (scripts/lib/rehearsal.ts)', function () {
   });
 
   it('holds no private key on its networks', function () {
-    expect(config.networks[REHEARSAL_NETWORK].accounts).to.deep.equal([]);
+    expect(config.networks[REHEARSAL_NETWORK].accounts).to.equal('remote');
     expect(config.networks[REHEARSAL_NETWORK].chainId).to.equal(84532);
     expect(config.networks[REHEARSAL_FORK_NETWORK].accounts).to.equal('remote');
     expect((config.networks[REHEARSAL_FORK_NETWORK] as { url: string }).url).to.match(/^http:\/\/127\.0\.0\.1:/);
