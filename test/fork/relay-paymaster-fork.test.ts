@@ -8,6 +8,7 @@ import type { Signer } from 'ethers';
 import { SAFE_V141 } from '../../scripts/lib/devKeyException';
 import { HANDLE_ANCHOR_MAINNET } from '../../scripts/lib/handleAnchor';
 import { accountCodeFingerprint } from '../../scripts/lib/paymaster';
+import { ENTRYPOINT_V09 } from '../../scripts/lib/entryPoint';
 import { deployAdapterCopy } from '../../scripts/lib/adapterCopy';
 import { ZKP_IDENTIFIER_TYPE, ZKP_ROOT_VERIFIER, zkpCircuitsVersion } from '../../scripts/lib/identity';
 import { productionOwnerRefusal } from '../../scripts/lib/productionSafe';
@@ -32,8 +33,9 @@ import {
 import { NO_PERMISSION, packSig, webauthnKey } from '../helpers/keys';
 
 // The production generation's paymaster and the company Safe's 2-of-3 flow,
-// on a fork of Base mainnet that keeps chain id 8453 (the real EntryPoint v0.7
-// and Safe v1.4.1):
+// on a fork of Base mainnet that keeps chain id 8453 (the real EntryPoint v0.9,
+// which the production generation pins under workspace decision 0114, and Safe
+// v1.4.1):
 //
 //   - a 2-of-3 Safe made from three of Hardhat's local accounts through Safe's
 //     canonical factory, passing the deploy scripts' company Safe check;
@@ -50,7 +52,6 @@ import { NO_PERMISSION, packSig, webauthnKey } from '../helpers/keys';
 // Nothing reaches Base mainnet: the in-process network forks it locally. No
 // key is written anywhere; the signers are Hardhat's local accounts.
 
-const ENTRYPOINT_V07 = '0x0000000071727De22E5E9d8BAf0edAc6f37da032';
 const DAY = 86_400n;
 const CAP = ethers.parseEther('0.01');
 
@@ -117,7 +118,7 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
       safe, ethers.id('kind'), ethers.id('scope'), 3n * DAY, 3n * DAY, [], true, [],
     );
     const factory = await (await ethers.getContractFactory('CofferdamAccountFactory4337')).deploy(
-      ENTRYPOINT_V07, moduleRegistry, ceremonyRegistry, registry, 3n * DAY, 3n * DAY,
+      ENTRYPOINT_V09, moduleRegistry, ceremonyRegistry, registry, 3n * DAY, 3n * DAY,
     );
     const anchor = await (await ethers.getContractFactory('CofferdamHandleAnchor')).deploy(
       safe, HANDLE_ANCHOR_MAINNET.changeDelay, HANDLE_ANCHOR_MAINNET.freezeDuration, HANDLE_ANCHOR_MAINNET.quarantine, HANDLE_ANCHOR_MAINNET.safeDelay,
@@ -125,7 +126,7 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
     );
     const fp = await accountCodeFingerprint(await factory.getAddress(), await highModule.getAddress());
     const paymaster = await (await ethers.getContractFactory('CofferdamRelayPaymaster')).deploy(
-      ENTRYPOINT_V07, safe, relayer.address, CAP, fp.codeHash, fp.codeSize, fp.maskOffsets,
+      ENTRYPOINT_V09, safe, relayer.address, CAP, fp.codeHash, fp.codeSize, fp.maskOffsets,
     );
     await deployer.sendTransaction({ to: await paymaster.getAddress(), value: ethers.parseEther('0.1') });
     const recorded = {
@@ -136,7 +137,7 @@ describe('CofferdamRelayPaymaster and the 2-of-3 Safe on a fork of Base mainnet 
       CofferdamCeremonyAttesterRegistry: { address: await ceremonyRegistry.getAddress() },
       CofferdamModuleRegistry: { address: await moduleRegistry.getAddress() },
     };
-    const entryPoint = new ethers.Contract(ENTRYPOINT_V07, EP_ABI, deployer);
+    const entryPoint = new ethers.Contract(ENTRYPOINT_V09, EP_ABI, deployer);
     return {
       deployer, owners, relayer, attacker, newRelayer, spares: [ownerD, ownerE, ownerF], safe, highModule, factory, paymaster, registry, anchor,
       ceremonyRegistry, moduleRegistry, recorded, entryPoint,

@@ -1,5 +1,5 @@
 import { ethers, network } from 'hardhat';
-import { ENTRYPOINT_V07 } from './lib/accountLayer';
+import { assertEntryPoint, entryPointAt } from './lib/entryPoint';
 import { readDeployments, writeDeployments } from './lib/deployments';
 import { chainId } from './lib/chain';
 import { accountCodeFingerprint, paymasterRelayer, refuseMainnetPaymaster } from './lib/paymaster';
@@ -21,14 +21,20 @@ async function main() {
   const highModule = process.env.HIGH_MODULE?.trim() || recorded.WebAuthnPasskeyAuthority?.address;
   if (!factory || !highModule) throw new Error('No factory or WebAuthn module recorded: set FACTORY and HIGH_MODULE');
 
+  // The factory's EntryPoint, a known release whose code is checked (workspace decision 0114).
+  const pinned = await (await ethers.getContractAt('CofferdamAccountFactory4337', factory)).ENTRY_POINT();
+  const entryPoint = entryPointAt(pinned);
+  if (!entryPoint) throw new Error(`The factory ${factory} pins ${pinned}, not a known EntryPoint (scripts/lib/entryPoint.ts)`);
+  await assertEntryPoint(entryPoint, await chainId(), { allowAbsent: network.name === 'hardhat' || network.name === 'localhost' });
+
   const relayer = paymasterRelayer(deployer.address);
   const fp = await accountCodeFingerprint(factory, highModule);
-  console.log('factory:', factory);
+  console.log('factory:', factory, `(EntryPoint ${entryPoint.version})`);
   console.log('relayer:', relayer);
   console.log('account code hash:', fp.codeHash, `(${fp.codeSize} bytes, masked words at ${fp.maskOffsets.join(', ')})`);
 
   const Paymaster = await ethers.getContractFactory('CofferdamPaymaster');
-  const paymaster = await Paymaster.deploy(ENTRYPOINT_V07, relayer, fp.codeHash, fp.codeSize, fp.maskOffsets);
+  const paymaster = await Paymaster.deploy(entryPoint.address, relayer, fp.codeHash, fp.codeSize, fp.maskOffsets);
   await paymaster.waitForDeployment();
   const addr = await paymaster.getAddress();
   console.log('CofferdamPaymaster:', addr);

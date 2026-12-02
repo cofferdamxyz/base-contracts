@@ -1,5 +1,6 @@
 import { ethers, network } from 'hardhat';
 import { readDeployments } from './lib/deployments';
+import { entryPointAt } from './lib/entryPoint';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Account Inspector — reads on-chain state of a deployed CofferdamAccount4337
@@ -11,7 +12,6 @@ import { readDeployments } from './lib/deployments';
 //   hardhat run scripts/inspect-account.ts --network baseSepolia -- <address> --tx <txhash>
 // ─────────────────────────────────────────────────────────────────────────────
 
-const ENTRYPOINT_V07 = '0x0000000071727De22E5E9d8BAf0edAc6f37da032';
 
 const TIER_NAMES = ['None', 'LowUntrusted (retired)', 'LowManaged', 'High', 'Partner'] as const;
 
@@ -151,7 +151,8 @@ async function inspectAccount(accountAddress: string, txHash?: string) {
 
   console.log('\n── Account Config ──────────────────────────────────────────────────');
   console.log(`  EntryPoint:   ${entryPointAddr}`);
-  console.log(`  EP correct:   ${entryPointAddr.toLowerCase() === ENTRYPOINT_V07.toLowerCase() ? 'YES ✓' : 'NO ✗ (expected ' + ENTRYPOINT_V07 + ')'}`);
+  const release = entryPointAt(entryPointAddr);
+  console.log(`  EP known:     ${release ? `YES ✓ (${release.version})` : 'NO ✗ (not a release in scripts/lib/entryPoint.ts)'}`);
   console.log(`  Auth count:   ${authorityCount}`);
   console.log(`  Passkey count:${passkeyCount}`);
   console.log(`  High established: ${upgradeLocked ? 'YES ✓ (only High manages authorities)' : 'NO (first-High and Partner recovery open)'}`);

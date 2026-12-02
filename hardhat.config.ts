@@ -13,7 +13,8 @@ import { RetryEmptyReadsProvider } from './scripts/lib/rpcRetry';
 // Cofferdam — Base contracts (ERC-4337 account abstraction)
 // Target: Base mainnet (8453) + Base Sepolia (84532)
 // Proof system: optimistic rollup (OP-stack) with Azul dual-proof (TEE+ZK)
-// AA: ERC-4337 EntryPoint v0.7 (0x0000000071727De22E5E9d8BAf0edAc6f37da032)
+// AA: ERC-4337 EntryPoint per generation (scripts/lib/entryPoint.ts): v0.7 for
+// the first Base Sepolia generation and zkp-test-1, v0.9 from decision 0114 on
 // ──────────────────────────────────────────────────────────────────────────────
 
 // Hardhat/Anvil account #0: a publicly known key, fine for local and testnet

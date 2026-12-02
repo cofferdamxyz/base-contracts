@@ -1,5 +1,5 @@
 import { ethers, network } from 'hardhat';
-import { ENTRYPOINT_V07 } from './lib/accountLayer';
+import { assertEntryPoint, entryPointAt } from './lib/entryPoint';
 import { assertMainnetOwner, assertMainnetSigner, chainId as nodeChainId, getDeployer, isRehearsal, readSafe } from './lib/chain';
 import { readDeployments, refuseRecordedGeneration, writeDeployments } from './lib/deployments';
 import { relayerAnchorRefusal } from './lib/safeProposal';
@@ -30,6 +30,12 @@ import { RELAY_PAYMASTER, relayPaymasterMaxCost, relayPaymasterRelayer, relayerR
 //                           mainnet (at most 0.01 ETH there) and public testnets
 //   FACTORY, HIGH_MODULE    default the deployments file's CofferdamAccountFactory4337 and
 //                           WebAuthnPasskeyAuthority; on mainnet they may only repeat them
+//
+// The paymaster pins the factory's EntryPoint, which must be a release recorded
+// in scripts/lib/entryPoint.ts whose code on this chain hashes to the recorded
+// value (workspace decision 0114). On Base Sepolia (decision 0114, Q4) it serves
+// the v0.9 generation, owned by the test Safe (REGISTRY_OWNER) with the plane's
+// Sepolia relayer.
 //
 // Then fund the deposit (anyone may send ETH to the paymaster; from the Safe,
 // SAFE_ACTION=paymaster-deposit with scripts/safe-propose.ts) and pin the
@@ -76,7 +82,11 @@ async function main() {
   const factory = pick('FACTORY', process.env.FACTORY, recorded.CofferdamAccountFactory4337?.address);
   const highModule = pick('HIGH_MODULE', process.env.HIGH_MODULE, recorded.WebAuthnPasskeyAuthority?.address);
   const f = await ethers.getContractAt('CofferdamAccountFactory4337', factory);
-  if ((await f.ENTRY_POINT()).toLowerCase() !== ENTRYPOINT_V07.toLowerCase()) throw new Error(`The factory ${factory} does not pin EntryPoint v0.7`);
+  // The paymaster pins the factory's EntryPoint (workspace decision 0114): a known release, its code checked.
+  const pinnedEntryPoint = await f.ENTRY_POINT();
+  const entryPoint = entryPointAt(pinnedEntryPoint);
+  if (!entryPoint) throw new Error(`The factory ${factory} pins ${pinnedEntryPoint}, not a known EntryPoint (scripts/lib/entryPoint.ts)`);
+  await assertEntryPoint(entryPoint, chainId, { allowAbsent: local });
 
   const fp = await accountCodeFingerprint(factory, highModule);
   console.log({
@@ -85,13 +95,14 @@ async function main() {
     relayer,
     maxCostPerOp: `${maxCost} wei (${ethers.formatEther(maxCost)} ETH)`,
     factory,
+    entryPoint: `${entryPoint.version} ${entryPoint.address}`,
     accountCodeHash: fp.codeHash,
     accountCodeSize: fp.codeSize,
     maskOffsets: fp.maskOffsets.join(', '),
   });
 
   const Paymaster = await ethers.getContractFactory(RELAY_PAYMASTER, deployer);
-  const paymaster = await Paymaster.deploy(ENTRYPOINT_V07, owner, relayer, maxCost, fp.codeHash, fp.codeSize, fp.maskOffsets);
+  const paymaster = await Paymaster.deploy(entryPoint.address, owner, relayer, maxCost, fp.codeHash, fp.codeSize, fp.maskOffsets);
   await paymaster.waitForDeployment();
   const address = await paymaster.getAddress();
   console.log(`${RELAY_PAYMASTER}:`, address);
@@ -109,7 +120,7 @@ async function main() {
   check('relayer', await p.relayer(at), relayer);
   check('maxCostPerOp', await p.maxCostPerOp(at), maxCost);
   check('paused', await p.paused(at), false);
-  check('ENTRY_POINT', await p.ENTRY_POINT(at), ENTRYPOINT_V07);
+  check('ENTRY_POINT', await p.ENTRY_POINT(at), entryPoint.address);
   check('ACCOUNT_CODE_HASH', await p.ACCOUNT_CODE_HASH(at), fp.codeHash);
   console.log(`  gas ${receipt!.gasUsed}`);
 

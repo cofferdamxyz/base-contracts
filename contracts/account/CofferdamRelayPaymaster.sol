@@ -26,7 +26,7 @@ import {IPaymaster} from "./CofferdamPaymaster.sol";
 ///              inflated fee and themselves as beneficiary, and the EntryPoint
 ///              would pay them out of this deposit (decision 0071);
 ///           3. `maxCost`, the most the EntryPoint may charge this deposit for
-///              the op (its gas limits times `maxFeePerGas`, ERC-4337 v0.7), is
+///              the op (its gas limits times `maxFeePerGas`, ERC-4337 v0.7 and v0.9), is
 ///              at most `maxCostPerOp`, so one op cannot spend the deposit;
 ///           4. `userOp.sender` runs the account code of the factory this
 ///              paymaster serves: the sender's code with the per-account words
@@ -35,8 +35,9 @@ import {IPaymaster} from "./CofferdamPaymaster.sol";
 ///              deployed factory). The EntryPoint deploys a new sender from
 ///              `initCode` before it asks the paymaster, so a first op passes.
 ///         Validation returns an empty context, so the EntryPoint never calls
-///         `postOp`. EntryPoint v0.7 still charges 10% of the unused
-///         `callGasLimit` and `paymasterPostOpGasLimit`: the plane sets the
+///         `postOp`. The EntryPoint still charges 10% of the unused
+///         `callGasLimit` and `paymasterPostOpGasLimit` (v0.9: only above
+///         40,000 unused gas): the plane sets the
 ///         postOp limit to 0, and `maxCost` bounds the whole charge.
 ///
 ///         Reading `tx.origin` breaks the ERC-7562 rules public bundlers
@@ -86,7 +87,8 @@ contract CofferdamRelayPaymaster is IPaymaster, Ownable2Step {
     error InvalidAccountCode();
     error RenounceDisabled();
 
-    /// @param entryPoint       The canonical EntryPoint v0.7.
+    /// @param entryPoint       The generation's EntryPoint (v0.9 for the production
+    ///                         generation; workspace decision 0114).
     /// @param owner_           The owner from the first block: the company Safe.
     /// @param relayer_         The plane's relayer EOA.
     /// @param maxCostPerOp_    The largest `maxCost` one op may carry, in wei.

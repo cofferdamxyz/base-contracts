@@ -84,8 +84,11 @@ import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/Messa
 ///         The first 32 bytes select which authority to use; the rest is passed
 ///         to the module's `isValidSignature`.
 contract CofferdamAccount4337 is AuthorityManagerBase, EIP712 {
-    /// @notice The canonical ERC-4337 EntryPoint v0.7.
-    ///         0x0000000071727De22E5E9d8BAf0edAc6f37da032 on Base.
+    /// @notice The ERC-4337 EntryPoint of this account's generation: v0.7
+    ///         (0x0000000071727De22E5E9d8BAf0edAc6f37da032) or v0.9
+    ///         (0x433709009B8330FDa32311DF1C2AFA402eD8D009; workspace decision
+    ///         0114). Nothing here reads `initCode`: under v0.9 a deployed
+    ///         sender's `initCode` is ignored, never a first op.
     IEntryPoint public immutable ENTRY_POINT;
 
     /// @notice The allowlist of authority modules this account may install.
@@ -247,7 +250,7 @@ contract CofferdamAccount4337 is AuthorityManagerBase, EIP712 {
 
     // ── ERC-4337 entrypoints ──────────────────────────────────────────────────
 
-    /// @notice ERC-4337 v0.7 validation. Called by the EntryPoint.
+    /// @notice ERC-4337 validation (v0.7 and v0.9 share it). Called by the EntryPoint.
     /// @dev    Signature format: abi.encodePacked(uint256 authorityId, bytes userSig).
     ///         Returns SIG_VALIDATION_FAILED when the module rejects the
     ///         signature (so bundlers can estimate gas with a dummy signature)
@@ -288,7 +291,7 @@ contract CofferdamAccount4337 is AuthorityManagerBase, EIP712 {
             }
         }
 
-        // Pay the EntryPoint the missing funds (v0.7 still requires this).
+        // Pay the EntryPoint the missing funds (v0.7 and v0.9 require this).
         if (missingAccountFunds > 0) {
             (bool success,) = address(ENTRY_POINT).call{value: missingAccountFunds}("");
             require(success, "CofferdamAccount4337: deposit failed");

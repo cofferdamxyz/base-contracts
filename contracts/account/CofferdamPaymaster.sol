@@ -41,8 +41,7 @@ interface IPaymaster {
         uint256 maxCost
     ) external view returns (bytes memory context, uint256 validationData);
 
-    // ERC-4337 v0.7 postOp: the canonical EntryPoint
-    // (0x0000000071727De22E5E9d8BAf0edAc6f37da032) calls FOUR args. The v0.6
+    // ERC-4337 postOp as EntryPoints v0.7 and v0.9 call it: FOUR args. The v0.6
     // 3-arg shape has a different selector, so the EntryPoint's call would not
     // match it and reverts (PostOpReverted), rolling back the whole userOp.
     function postOp(
@@ -75,7 +74,7 @@ contract CofferdamPaymaster is IPaymaster, Ownable {
     error ZeroAddress();
     error InvalidAccountCode();
 
-    /// @param entryPoint       The canonical EntryPoint v0.7.
+    /// @param entryPoint       The generation's EntryPoint (v0.7 or v0.9).
     /// @param relayer_         The plane's relayer EOA.
     /// @param accountCodeHash  The masked account code hash.
     /// @param accountCodeSize  The account runtime code size.

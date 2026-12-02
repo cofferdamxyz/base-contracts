@@ -2,10 +2,10 @@ import { ethers, network } from 'hardhat';
 import { assertMainnetOwner, assertMainnetSigner, chainId as nodeChainId, getDeployer, isRehearsal, mainnetDelay } from './chain';
 import { readDeployments, refuseRecordedGeneration } from './deployments';
 import { mainnetRegistryOwner } from './devKeyException';
+import { ENTRYPOINTS, assertEntryPoint, entryPointVersion } from './entryPoint';
 import { accountCodeFingerprint, paymasterRelayer } from './paymaster';
 
-// ERC-4337 EntryPoint v0.7 — preinstalled on Base
-export const ENTRYPOINT_V07 = '0x0000000071727De22E5E9d8BAf0edAc6f37da032';
+export { ENTRYPOINT_V07, ENTRYPOINT_V09 } from './entryPoint';
 
 /**
  * The account source this script deploys verifies ceremonies as EIP-712 under
@@ -51,6 +51,10 @@ export async function assertTypedCeremonyBuild(): Promise<void> {
  *   account: 72 hours on mainnet, 0 elsewhere by default.
  * - `PROBATION_PERIOD_SECONDS` is the probation of a High added by a High:
  *   72 hours on mainnet, 600 seconds elsewhere by default.
+ * - `ENTRY_POINT_VERSION` (`v0.7` or `v0.9`, default v0.9; workspace decision
+ *   0114) is the EntryPoint the factory and the paymaster pin. The script
+ *   refuses to deploy unless the code at its address hashes to the value
+ *   recorded for the chain (./entryPoint.ts); a local node without one passes.
  * - `RELAYER_ADDRESS` is the plane's relayer EOA, the only `tx.origin` the
  *   paymaster sponsors; required off the local networks. `CofferdamPaymaster`
  *   is testnet only: on mainnet the account layer deploys none, and the
@@ -84,6 +88,10 @@ export async function deployAccountLayer(nullifierRegistry?: string): Promise<Re
     .map((a) => a.trim())
     .filter(Boolean)
     .map((a) => ethers.getAddress(a));
+
+  const entryPoint = ENTRYPOINTS[entryPointVersion()];
+  await assertEntryPoint(entryPoint, chainId, { allowAbsent: true });
+  console.log(`EntryPoint ${entryPoint.version}:`, entryPoint.address);
 
   const recorded = readDeployments(network.name, chainId);
   let pinned: string | undefined;
@@ -131,7 +139,7 @@ export async function deployAccountLayer(nullifierRegistry?: string): Promise<Re
     return addr;
   }
 
-  const out: Record<string, string> = { EntryPoint: ENTRYPOINT_V07 };
+  const out: Record<string, string> = { EntryPoint: entryPoint.address };
   // On mainnet and in the rehearsal the generation's file records the registry its factory pins.
   if (production) out.CofferdamIdentityRegistry = nullifier;
   if (!production) out.PasskeyAuthority = await deploy('PasskeyAuthority');
@@ -148,7 +156,7 @@ export async function deployAccountLayer(nullifierRegistry?: string): Promise<Re
   out.CofferdamModuleRegistry = await deploy('CofferdamModuleRegistry', [owner, modules]);
   out.CofferdamCeremonyAttesterRegistry = await deploy('CofferdamCeremonyAttesterRegistry', [owner, attesters]);
   out.CofferdamAccountFactory4337 = await deploy('CofferdamAccountFactory4337', [
-    ENTRYPOINT_V07,
+    entryPoint.address,
     out.CofferdamModuleRegistry,
     out.CofferdamCeremonyAttesterRegistry,
     nullifier,
@@ -160,7 +168,7 @@ export async function deployAccountLayer(nullifierRegistry?: string): Promise<Re
   } else {
     const fp = await accountCodeFingerprint(out.CofferdamAccountFactory4337, out.WebAuthnPasskeyAuthority);
     console.log('Paymaster relayer:', relayer, '| account code hash:', fp.codeHash, `(${fp.codeSize} bytes, ${fp.maskOffsets.length} masked words)`);
-    out.CofferdamPaymaster = await deploy('CofferdamPaymaster', [ENTRYPOINT_V07, relayer, fp.codeHash, fp.codeSize, fp.maskOffsets]);
+    out.CofferdamPaymaster = await deploy('CofferdamPaymaster', [entryPoint.address, relayer, fp.codeHash, fp.codeSize, fp.maskOffsets]);
   }
   if (attesters.length === 0) console.log('No CEREMONY_ATTESTERS: first-High upgrades, Partner recoveries and hard recoveries are paused until one is added.');
   const ceremonyDomain = ethers.TypedDataEncoder.hashDomain({

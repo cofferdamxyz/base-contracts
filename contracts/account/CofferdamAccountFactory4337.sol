@@ -38,7 +38,10 @@ import {NullifierRegistry} from "../self/NullifierRegistry.sol";
 ///         addresses are immutables, so `deployAccount` reads no factory
 ///         storage during ERC-4337 validation.
 contract CofferdamAccountFactory4337 {
-    /// @notice The canonical ERC-4337 EntryPoint v0.7.
+    /// @notice The ERC-4337 EntryPoint of this generation: v0.7 for Base
+    ///         Sepolia's first generation, v0.9 from workspace decision 0114 on.
+    ///         No `senderCreator()` check on `deployAccount`: it is idempotent
+    ///         and deterministic, so a front-run deploys the same account.
     IEntryPoint public immutable ENTRY_POINT;
     CofferdamModuleRegistry public immutable MODULE_REGISTRY;
     CofferdamCeremonyAttesterRegistry public immutable CEREMONY_ATTESTERS;

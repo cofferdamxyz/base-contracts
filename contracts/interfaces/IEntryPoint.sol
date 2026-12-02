@@ -2,9 +2,12 @@
 pragma solidity 0.8.28;
 
 /// @title IEntryPoint
-/// @notice Minimal ERC-4337 EntryPoint v0.7 interface — only the functions and
-///         structs CofferdamAccount4337 needs. The canonical EntryPoint v0.7 is
-///         preinstalled at 0x0000000071727De22E5E9d8BAf0edAc6f37da032 on Base.
+/// @notice Minimal ERC-4337 EntryPoint interface — only the functions and
+///         structs CofferdamAccount4337 needs. EntryPoint v0.7
+///         (0x0000000071727De22E5E9d8BAf0edAc6f37da032) and v0.9
+///         (0x433709009B8330FDa32311DF1C2AFA402eD8D009, ABI-compatible with
+///         v0.7) are both preinstalled on Base; each account generation pins
+///         one (workspace decision 0114).
 ///         See: https://eips.ethereum.org/EIPS/eip-4337
 interface IEntryPoint {
     /// @notice ERC-4337 v0.7 packed UserOperation. Gas fields are packed into
