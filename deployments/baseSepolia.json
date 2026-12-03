@@ -70,5 +70,8 @@
   },
   "CofferdamPaymasterV07": {
     "address": "0x706eD953bd3172D8B1B2875ccba1F3eAa1eDB548"
+  },
+  "CofferdamRelayPaymaster": {
+    "address": "0x2Bb8278ff796969c790ec72ABBA19019b0f528D7"
   }
 }
