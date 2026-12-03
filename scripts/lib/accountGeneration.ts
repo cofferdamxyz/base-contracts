@@ -53,23 +53,27 @@ export function generationRefusal(
 
 /**
  * The entries to merge into the deployments file: the new factory and
- * EntryPoint under the usual names, the previous factory, EntryPoint and
- * paymaster under the suffixed names. The previous paymaster also keeps its
- * own name: it is `CofferdamPaymaster`, which the new generation does not use.
+ * EntryPoint under the usual names, and the previous generation under the
+ * suffixed names: `oldFactory` (the factory whose pins were read and checked)
+ * and each recorded paymaster the caller found pinning the previous EntryPoint
+ * (`previousPaymasters`, by recorded name). A paymaster keeps its own name
+ * too: the new generation's is deployed after this.
  */
 export function generationEntries(
-  recorded: Record<string, { address: string } | undefined>,
   current: FactoryPins,
+  oldFactory: string,
   newFactory: string,
   next: EntryPointRelease,
+  previousPaymasters: Record<string, string>,
 ): Record<string, string | undefined> {
   const previous = entryPointAt(current.entryPoint)!;
   const s = generationSuffix(previous);
-  return {
+  const out: Record<string, string | undefined> = {
     CofferdamAccountFactory4337: newFactory,
     EntryPoint: next.address,
-    [`CofferdamAccountFactory4337${s}`]: recorded.CofferdamAccountFactory4337?.address,
+    [`CofferdamAccountFactory4337${s}`]: oldFactory,
     [`EntryPoint${s}`]: previous.address,
-    [`CofferdamPaymaster${s}`]: recorded.CofferdamPaymaster?.address,
   };
+  for (const [name, address] of Object.entries(previousPaymasters)) out[`${name}${s}`] = address;
+  return out;
 }

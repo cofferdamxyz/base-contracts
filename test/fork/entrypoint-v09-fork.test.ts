@@ -119,7 +119,7 @@ describe('EntryPoint v0.9 generation and the Layer A move on a fork of Base main
   }
 
   /** The EntryPoint's refusal reason with the inner error's name, or 'accepted'. */
-  async function refusal(gen: Gen, from: Signer, o: unknown, inner: Contract): Promise<string> {
+  async function refusal(gen: Gen, from: Signer, o: unknown, inner: { interface: Contract['interface'] }): Promise<string> {
     try {
       await (gen.entryPoint.connect(from) as Contract).handleOps.staticCall([o], await from.getAddress(), { gasLimit: 10_000_000n });
     } catch (e) {
@@ -210,7 +210,8 @@ describe('EntryPoint v0.9 generation and the Layer A move on a fork of Base main
       [token.interface.encodeFunctionData('transfer', [next.sender, 680_000_000n]), '0x'],
     ]);
     const crossed = await op(c.v09, c.v09.relayPaymaster, key, old.sender, '0x', move);
-    expect(await refusal(c.v09, c.relayer, crossed, c.v09.relayPaymaster)).to.match(/AA23 reverted|NotFromEntryPoint|AA33 reverted: NotCofferdamAccount/);
+    // The v0.9 EntryPoint asks the v0.7 account to validate, and the account refuses any caller but its own EntryPoint.
+    expect(await refusal(c.v09, c.relayer, crossed, A)).to.equal('AA23 reverted: NotFromEntryPoint');
 
     // The move: one op from the old account, through its own EntryPoint and paymaster.
     const moved = await send(c.v07, c.relayer, await op(c.v07, c.v07.paymaster, key, old.sender, '0x', move));
@@ -227,7 +228,7 @@ describe('EntryPoint v0.9 generation and the Layer A move on a fork of Base main
     ]);
     const v07Refusal = await op(c.v07, c.v07.paymaster, key, next.sender, '0x', spend);
     // v0.7 calls validateUserOp on an address with no code and reverts without a reason.
-    expect(await refusal(c.v07, c.relayer, v07Refusal, c.v07.paymaster)).to.not.equal('accepted');
+    expect(await refusal(c.v07, c.relayer, v07Refusal, c.v07.paymaster)).to.match(/^unparsed: .*without a reason/);
     const first = await send(c.v09, c.relayer, await op(c.v09, c.v09.relayPaymaster, key, next.sender, next.initCode, spend));
     expect(first.events.find((e) => e.name === 'UserOperationEvent')!.args.success).to.equal(true);
     expect(await token.balanceOf(next.sender)).to.equal(679_000_000n);

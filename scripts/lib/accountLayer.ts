@@ -90,7 +90,8 @@ export async function deployAccountLayer(nullifierRegistry?: string): Promise<Re
     .map((a) => ethers.getAddress(a));
 
   const entryPoint = ENTRYPOINTS[entryPointVersion()];
-  await assertEntryPoint(entryPoint, chainId, { allowAbsent: true });
+  // Only a local node may lack the EntryPoint (deploys that never run an op).
+  await assertEntryPoint(entryPoint, chainId, { allowAbsent: network.name === 'hardhat' || network.name === 'localhost' });
   console.log(`EntryPoint ${entryPoint.version}:`, entryPoint.address);
 
   const recorded = readDeployments(network.name, chainId);

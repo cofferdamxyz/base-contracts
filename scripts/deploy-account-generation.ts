@@ -84,9 +84,19 @@ async function main() {
   check('RECOVERY_DELAY', await g.RECOVERY_DELAY(at), current.recoveryDelay);
   check('PROBATION_PERIOD', await g.PROBATION_PERIOD(at), current.probationPeriod);
 
+  // The recorded paymasters that serve the previous generation: those pinning its EntryPoint.
+  const previousPaymasters: Record<string, string> = {};
+  for (const name of ['CofferdamPaymaster', 'CofferdamRelayPaymaster']) {
+    const at = recorded[name]?.address;
+    if (!at || (await ethers.provider.getCode(at)) === '0x') continue;
+    const pm = await ethers.getContractAt(name, at);
+    if ((await pm.ENTRY_POINT()).toLowerCase() === current.entryPoint.toLowerCase()) previousPaymasters[name] = at;
+  }
+  console.log('Previous generation\'s paymasters:', previousPaymasters);
+
   const fp = await accountCodeFingerprint(address, highModule);
   console.log('Account code (the paymaster and the plane pin it):', fp.codeHash, `${fp.codeSize} bytes, masked words at ${fp.maskOffsets.join(', ')}`);
-  console.log('Wrote', writeDeployments(network.name, chainId, generationEntries(recorded, current, address, next)));
+  console.log('Wrote', writeDeployments(network.name, chainId, generationEntries(current, ethers.getAddress(oldFactory), address, next, previousPaymasters)));
   console.log('Next: CofferdamRelayPaymaster for this factory (deploy-relay-paymaster.ts), its deposit, then the mirrors together.');
 }
 

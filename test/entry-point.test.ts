@@ -61,13 +61,19 @@ describe('EntryPoint per generation (decision 0114)', function () {
 
     it('records the new generation under the usual names and the previous one with its suffix', function () {
       const next = '0x00000000000000000000000000000000000000AA';
-      expect(generationEntries(recorded, pins, next, v09)).to.deep.equal({
+      const old = recorded.CofferdamAccountFactory4337.address;
+      expect(generationEntries(pins, old, next, v09, { CofferdamPaymaster: recorded.CofferdamPaymaster.address })).to.deep.equal({
         CofferdamAccountFactory4337: next,
         EntryPoint: ENTRYPOINT_V09,
-        CofferdamAccountFactory4337V07: recorded.CofferdamAccountFactory4337.address,
+        CofferdamAccountFactory4337V07: old,
         EntryPointV07: ENTRYPOINT_V07,
         CofferdamPaymasterV07: recorded.CofferdamPaymaster.address,
       });
+      // The next move (v0.9 onward) suffixes the relay paymaster the caller found on v0.9, never the v0.7 stub.
+      const relay = '0x00000000000000000000000000000000000000Ab';
+      const fromV09 = generationEntries({ ...pins, entryPoint: ENTRYPOINT_V09 }, next, '0x00000000000000000000000000000000000000Cd', v09, { CofferdamRelayPaymaster: relay });
+      expect(fromV09).to.include({ CofferdamRelayPaymasterV09: relay, CofferdamAccountFactory4337V09: next });
+      expect(fromV09).to.not.have.property('CofferdamPaymasterV09');
     });
   });
 });
