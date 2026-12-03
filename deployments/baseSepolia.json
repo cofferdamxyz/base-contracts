@@ -1,6 +1,6 @@
 {
   "EntryPoint": {
-    "address": "0x0000000071727De22E5E9d8BAf0edAc6f37da032"
+    "address": "0x433709009B8330FDa32311DF1C2AFA402eD8D009"
   },
   "PasskeyAuthority": {
     "address": "0xcc5ef249E501127fBD43c26ee4ea943aC743Af33"
@@ -12,7 +12,7 @@
     "address": "0x7c6801603C34FEc9D13c350388f35920FdD8bb6E"
   },
   "CofferdamAccountFactory4337": {
-    "address": "0xbfe7c71A3D423316bc8B7C40858eC6B9736847E2"
+    "address": "0x925E02964EE5F18A05B6Ee720bD8029919A1343E"
   },
   "CofferdamPaymaster": {
     "address": "0x706eD953bd3172D8B1B2875ccba1F3eAa1eDB548"
@@ -61,5 +61,14 @@
   },
   "BRS": {
     "address": "0x9762f60740142cF11C0F32C6e24cd3e86016C0f2"
+  },
+  "CofferdamAccountFactory4337V07": {
+    "address": "0xbfe7c71A3D423316bc8B7C40858eC6B9736847E2"
+  },
+  "EntryPointV07": {
+    "address": "0x0000000071727De22E5E9d8BAf0edAc6f37da032"
+  },
+  "CofferdamPaymasterV07": {
+    "address": "0x706eD953bd3172D8B1B2875ccba1F3eAa1eDB548"
   }
 }
