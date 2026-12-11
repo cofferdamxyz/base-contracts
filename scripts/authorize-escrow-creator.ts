@@ -10,6 +10,7 @@ import { readDeployments } from './lib/deployments';
  *
  *   CREATOR_ADDRESS   the creator's address (required: a plain EOA, the plane's hot key, never an owner or the Safe)
  *   FACTORY           defaults to `EscrowFactory` in deployments/<network>.json
+ *   FUND_ETH          optional: ETH the owner's key sends the creator for gas first (at most 0.05)
  *   DRY_RUN=1         check and simulate, send nothing
  */
 async function main() {
@@ -33,17 +34,31 @@ async function main() {
     throw new Error(`the factory's owner is ${owner}, not this key (${signer.address})`);
   }
   if (creator.toLowerCase() === owner.toLowerCase()) throw new Error('the creator must not be the factory\'s owner');
-  if (await factory.authorizedCallers(creator)) {
+  const fundRaw = process.env.FUND_ETH?.trim();
+  const fund = fundRaw ? ethers.parseEther(fundRaw) : 0n;
+  if (fund < 0n || fund > ethers.parseEther('0.05')) throw new Error('FUND_ETH must be between 0 and 0.05');
+  const authorized: boolean = await factory.authorizedCallers(creator);
+  if (authorized && fund === 0n) {
     console.log(`${creator} is already authorized on ${factoryAddress}; nothing sent.`);
     return;
   }
   const balance = await ethers.provider.getBalance(creator);
   console.log(`factory ${factoryAddress}, owner ${owner}`);
-  console.log(`creator ${creator}, balance ${ethers.formatEther(balance)} ETH${balance === 0n ? ' (fund it: the creator pays each create\'s gas)' : ''}`);
+  console.log(`creator ${creator}, balance ${ethers.formatEther(balance)} ETH${balance === 0n && fund === 0n ? ' (fund it: the creator pays each create\'s gas)' : ''}`);
 
-  await factory.authorize.staticCall(creator);
+  if (!authorized) await factory.authorize.staticCall(creator);
   if (process.env.DRY_RUN === '1') {
-    console.log('DRY_RUN: authorize simulates; nothing sent.');
+    console.log(`DRY_RUN: ${fund > 0n ? `would send ${ethers.formatEther(fund)} ETH, ` : ''}${authorized ? 'already authorized' : 'authorize simulates'}; nothing sent.`);
+    return;
+  }
+  if (fund > 0n) {
+    const sent = await signer.sendTransaction({ to: creator, value: fund });
+    console.log(`funding sent: ${sent.hash}`);
+    await sent.wait();
+    console.log(`creator balance ${ethers.formatEther(await ethers.provider.getBalance(creator))} ETH`);
+  }
+  if (authorized) {
+    console.log('already authorized.');
     return;
   }
   const tx = await factory.authorize(creator);
