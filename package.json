@@ -29,6 +29,7 @@
     "deploy:auth:base-dev": "hardhat run scripts/deploy-auth.ts --network baseDevTest",
     "deploy:auth:rehearsal": "hardhat run scripts/deploy-auth.ts --network baseSepoliaRehearsal",
     "deploy:auth:rehearsal-fork": "hardhat run scripts/deploy-auth.ts --network rehearsalFork",
+    "escrow:authorize-creator:sepolia": "hardhat run scripts/authorize-escrow-creator.ts --network baseSepolia",
     "safe:create:fork": "hardhat run scripts/create-safe.ts --network baseFork",
     "safe:create:base-dev": "hardhat run scripts/create-safe.ts --network baseDevTest",
     "safe:create:sepolia": "hardhat run scripts/create-safe.ts --network baseSepolia",
