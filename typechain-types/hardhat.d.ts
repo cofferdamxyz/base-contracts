@@ -118,6 +118,14 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.CofferdamAccountFactory4337__factory>;
     getContractFactory(
+      name: "CofferdamOneTimeAccount",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.CofferdamOneTimeAccount__factory>;
+    getContractFactory(
+      name: "CofferdamOneTimeAccountFactory",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.CofferdamOneTimeAccountFactory__factory>;
+    getContractFactory(
       name: "CofferdamPaymaster",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.CofferdamPaymaster__factory>;
@@ -473,6 +481,16 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.CofferdamAccountFactory4337>;
     getContractAt(
+      name: "CofferdamOneTimeAccount",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.CofferdamOneTimeAccount>;
+    getContractAt(
+      name: "CofferdamOneTimeAccountFactory",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.CofferdamOneTimeAccountFactory>;
+    getContractAt(
       name: "CofferdamPaymaster",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -858,6 +876,14 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.CofferdamAccountFactory4337>;
     deployContract(
+      name: "CofferdamOneTimeAccount",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.CofferdamOneTimeAccount>;
+    deployContract(
+      name: "CofferdamOneTimeAccountFactory",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.CofferdamOneTimeAccountFactory>;
+    deployContract(
       name: "CofferdamPaymaster",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.CofferdamPaymaster>;
@@ -1212,6 +1238,16 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.CofferdamAccountFactory4337>;
+    deployContract(
+      name: "CofferdamOneTimeAccount",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.CofferdamOneTimeAccount>;
+    deployContract(
+      name: "CofferdamOneTimeAccountFactory",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.CofferdamOneTimeAccountFactory>;
     deployContract(
       name: "CofferdamPaymaster",
       args: any[],

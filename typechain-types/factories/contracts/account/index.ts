@@ -5,4 +5,6 @@ export * as cofferdamPaymasterSol from "./CofferdamPaymaster.sol";
 export { AuthorityManagerBase__factory } from "./AuthorityManagerBase__factory";
 export { CofferdamAccount4337__factory } from "./CofferdamAccount4337__factory";
 export { CofferdamAccountFactory4337__factory } from "./CofferdamAccountFactory4337__factory";
+export { CofferdamOneTimeAccount__factory } from "./CofferdamOneTimeAccount__factory";
+export { CofferdamOneTimeAccountFactory__factory } from "./CofferdamOneTimeAccountFactory__factory";
 export { CofferdamRelayPaymaster__factory } from "./CofferdamRelayPaymaster__factory";

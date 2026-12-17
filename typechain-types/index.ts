@@ -58,6 +58,10 @@ export type { CofferdamAccount4337 } from "./contracts/account/CofferdamAccount4
 export { CofferdamAccount4337__factory } from "./factories/contracts/account/CofferdamAccount4337__factory";
 export type { CofferdamAccountFactory4337 } from "./contracts/account/CofferdamAccountFactory4337";
 export { CofferdamAccountFactory4337__factory } from "./factories/contracts/account/CofferdamAccountFactory4337__factory";
+export type { CofferdamOneTimeAccount } from "./contracts/account/CofferdamOneTimeAccount";
+export { CofferdamOneTimeAccount__factory } from "./factories/contracts/account/CofferdamOneTimeAccount__factory";
+export type { CofferdamOneTimeAccountFactory } from "./contracts/account/CofferdamOneTimeAccountFactory";
+export { CofferdamOneTimeAccountFactory__factory } from "./factories/contracts/account/CofferdamOneTimeAccountFactory__factory";
 export type { CofferdamPaymaster } from "./contracts/account/CofferdamPaymaster.sol/CofferdamPaymaster";
 export { CofferdamPaymaster__factory } from "./factories/contracts/account/CofferdamPaymaster.sol/CofferdamPaymaster__factory";
 export type { IPaymaster } from "./contracts/account/CofferdamPaymaster.sol/IPaymaster";
