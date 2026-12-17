@@ -73,5 +73,11 @@
   },
   "CofferdamRelayPaymaster": {
     "address": "0x2Bb8278ff796969c790ec72ABBA19019b0f528D7"
+  },
+  "CofferdamOneTimeAccountFactory": {
+    "address": "0x19d57AF6Dc6CBc833EBBc58a06Cc4DCBBF84F945"
+  },
+  "CofferdamOneTimeAccountImplementation": {
+    "address": "0x8b74E9869F9d79dED9f6c86979D1BD9fCfEC8cB1"
   }
 }
