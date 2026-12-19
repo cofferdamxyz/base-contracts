@@ -22,6 +22,14 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.Ownable2Step__factory>;
     getContractFactory(
+      name: "Paymaster",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.Paymaster__factory>;
+    getContractFactory(
+      name: "IEntryPointExtra",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IEntryPointExtra__factory>;
+    getContractFactory(
       name: "IERC1155Errors",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.IERC1155Errors__factory>;
@@ -37,6 +45,34 @@ declare module "hardhat/types/runtime" {
       name: "IERC1363",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.IERC1363__factory>;
+    getContractFactory(
+      name: "IAccount",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IAccount__factory>;
+    getContractFactory(
+      name: "IAccountExecute",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IAccountExecute__factory>;
+    getContractFactory(
+      name: "IAggregator",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IAggregator__factory>;
+    getContractFactory(
+      name: "IEntryPoint",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IEntryPoint__factory>;
+    getContractFactory(
+      name: "IEntryPointNonces",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IEntryPointNonces__factory>;
+    getContractFactory(
+      name: "IEntryPointStake",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IEntryPointStake__factory>;
+    getContractFactory(
+      name: "IPaymaster",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IPaymaster__factory>;
     getContractFactory(
       name: "IERC5267",
       signerOrOptions?: ethers.Signer | FactoryOptions
@@ -94,6 +130,10 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.SafeCast__factory>;
     getContractFactory(
+      name: "Packing",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.Packing__factory>;
+    getContractFactory(
       name: "ReentrancyGuard",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.ReentrancyGuard__factory>;
@@ -125,6 +165,30 @@ declare module "hardhat/types/runtime" {
       name: "CofferdamOneTimeAccountFactory",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.CofferdamOneTimeAccountFactory__factory>;
+    getContractFactory(
+      name: "CofferdamOT2Account",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.CofferdamOT2Account__factory>;
+    getContractFactory(
+      name: "IOT2Announcer",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IOT2Announcer__factory>;
+    getContractFactory(
+      name: "IOT2EntryPointCurrent",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IOT2EntryPointCurrent__factory>;
+    getContractFactory(
+      name: "IOT2Factory",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.IOT2Factory__factory>;
+    getContractFactory(
+      name: "CofferdamOT2AccountFactory",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.CofferdamOT2AccountFactory__factory>;
+    getContractFactory(
+      name: "CofferdamOT2Paymaster",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.CofferdamOT2Paymaster__factory>;
     getContractFactory(
       name: "CofferdamPaymaster",
       signerOrOptions?: ethers.Signer | FactoryOptions
@@ -306,6 +370,14 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.RejectingGroth16Verifier__factory>;
     getContractFactory(
+      name: "MockOT2Announcer",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.MockOT2Announcer__factory>;
+    getContractFactory(
+      name: "MockOT2EntryPoint",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.MockOT2EntryPoint__factory>;
+    getContractFactory(
       name: "MockTierModule",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.MockTierModule__factory>;
@@ -321,6 +393,14 @@ declare module "hardhat/types/runtime" {
       name: "USDC",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.USDC__factory>;
+    getContractFactory(
+      name: "MockWorkEscrowDouble",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.MockWorkEscrowDouble__factory>;
+    getContractFactory(
+      name: "MockWorkEscrowFactoryDouble",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.MockWorkEscrowFactoryDouble__factory>;
     getContractFactory(
       name: "MockZKPassportHelper",
       signerOrOptions?: ethers.Signer | FactoryOptions
@@ -361,6 +441,16 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.Ownable2Step>;
     getContractAt(
+      name: "Paymaster",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.Paymaster>;
+    getContractAt(
+      name: "IEntryPointExtra",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IEntryPointExtra>;
+    getContractAt(
       name: "IERC1155Errors",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -380,6 +470,41 @@ declare module "hardhat/types/runtime" {
       address: string | ethers.Addressable,
       signer?: ethers.Signer
     ): Promise<Contracts.IERC1363>;
+    getContractAt(
+      name: "IAccount",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IAccount>;
+    getContractAt(
+      name: "IAccountExecute",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IAccountExecute>;
+    getContractAt(
+      name: "IAggregator",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IAggregator>;
+    getContractAt(
+      name: "IEntryPoint",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IEntryPoint>;
+    getContractAt(
+      name: "IEntryPointNonces",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IEntryPointNonces>;
+    getContractAt(
+      name: "IEntryPointStake",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IEntryPointStake>;
+    getContractAt(
+      name: "IPaymaster",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IPaymaster>;
     getContractAt(
       name: "IERC5267",
       address: string | ethers.Addressable,
@@ -451,6 +576,11 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.SafeCast>;
     getContractAt(
+      name: "Packing",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.Packing>;
+    getContractAt(
       name: "ReentrancyGuard",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -490,6 +620,36 @@ declare module "hardhat/types/runtime" {
       address: string | ethers.Addressable,
       signer?: ethers.Signer
     ): Promise<Contracts.CofferdamOneTimeAccountFactory>;
+    getContractAt(
+      name: "CofferdamOT2Account",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.CofferdamOT2Account>;
+    getContractAt(
+      name: "IOT2Announcer",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IOT2Announcer>;
+    getContractAt(
+      name: "IOT2EntryPointCurrent",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IOT2EntryPointCurrent>;
+    getContractAt(
+      name: "IOT2Factory",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.IOT2Factory>;
+    getContractAt(
+      name: "CofferdamOT2AccountFactory",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.CofferdamOT2AccountFactory>;
+    getContractAt(
+      name: "CofferdamOT2Paymaster",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.CofferdamOT2Paymaster>;
     getContractAt(
       name: "CofferdamPaymaster",
       address: string | ethers.Addressable,
@@ -716,6 +876,16 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.RejectingGroth16Verifier>;
     getContractAt(
+      name: "MockOT2Announcer",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.MockOT2Announcer>;
+    getContractAt(
+      name: "MockOT2EntryPoint",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.MockOT2EntryPoint>;
+    getContractAt(
       name: "MockTierModule",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -735,6 +905,16 @@ declare module "hardhat/types/runtime" {
       address: string | ethers.Addressable,
       signer?: ethers.Signer
     ): Promise<Contracts.USDC>;
+    getContractAt(
+      name: "MockWorkEscrowDouble",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.MockWorkEscrowDouble>;
+    getContractAt(
+      name: "MockWorkEscrowFactoryDouble",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.MockWorkEscrowFactoryDouble>;
     getContractAt(
       name: "MockZKPassportHelper",
       address: string | ethers.Addressable,
@@ -780,6 +960,14 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.Ownable2Step>;
     deployContract(
+      name: "Paymaster",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.Paymaster>;
+    deployContract(
+      name: "IEntryPointExtra",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IEntryPointExtra>;
+    deployContract(
       name: "IERC1155Errors",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IERC1155Errors>;
@@ -795,6 +983,34 @@ declare module "hardhat/types/runtime" {
       name: "IERC1363",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IERC1363>;
+    deployContract(
+      name: "IAccount",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IAccount>;
+    deployContract(
+      name: "IAccountExecute",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IAccountExecute>;
+    deployContract(
+      name: "IAggregator",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IAggregator>;
+    deployContract(
+      name: "IEntryPoint",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IEntryPoint>;
+    deployContract(
+      name: "IEntryPointNonces",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IEntryPointNonces>;
+    deployContract(
+      name: "IEntryPointStake",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IEntryPointStake>;
+    deployContract(
+      name: "IPaymaster",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IPaymaster>;
     deployContract(
       name: "IERC5267",
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -852,6 +1068,10 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.SafeCast>;
     deployContract(
+      name: "Packing",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.Packing>;
+    deployContract(
       name: "ReentrancyGuard",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.ReentrancyGuard>;
@@ -883,6 +1103,30 @@ declare module "hardhat/types/runtime" {
       name: "CofferdamOneTimeAccountFactory",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.CofferdamOneTimeAccountFactory>;
+    deployContract(
+      name: "CofferdamOT2Account",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.CofferdamOT2Account>;
+    deployContract(
+      name: "IOT2Announcer",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOT2Announcer>;
+    deployContract(
+      name: "IOT2EntryPointCurrent",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOT2EntryPointCurrent>;
+    deployContract(
+      name: "IOT2Factory",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOT2Factory>;
+    deployContract(
+      name: "CofferdamOT2AccountFactory",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.CofferdamOT2AccountFactory>;
+    deployContract(
+      name: "CofferdamOT2Paymaster",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.CofferdamOT2Paymaster>;
     deployContract(
       name: "CofferdamPaymaster",
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -1064,6 +1308,14 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.RejectingGroth16Verifier>;
     deployContract(
+      name: "MockOT2Announcer",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.MockOT2Announcer>;
+    deployContract(
+      name: "MockOT2EntryPoint",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.MockOT2EntryPoint>;
+    deployContract(
       name: "MockTierModule",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.MockTierModule>;
@@ -1079,6 +1331,14 @@ declare module "hardhat/types/runtime" {
       name: "USDC",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.USDC>;
+    deployContract(
+      name: "MockWorkEscrowDouble",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.MockWorkEscrowDouble>;
+    deployContract(
+      name: "MockWorkEscrowFactoryDouble",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.MockWorkEscrowFactoryDouble>;
     deployContract(
       name: "MockZKPassportHelper",
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -1119,6 +1379,16 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.Ownable2Step>;
     deployContract(
+      name: "Paymaster",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.Paymaster>;
+    deployContract(
+      name: "IEntryPointExtra",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IEntryPointExtra>;
+    deployContract(
       name: "IERC1155Errors",
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -1138,6 +1408,41 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.IERC1363>;
+    deployContract(
+      name: "IAccount",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IAccount>;
+    deployContract(
+      name: "IAccountExecute",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IAccountExecute>;
+    deployContract(
+      name: "IAggregator",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IAggregator>;
+    deployContract(
+      name: "IEntryPoint",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IEntryPoint>;
+    deployContract(
+      name: "IEntryPointNonces",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IEntryPointNonces>;
+    deployContract(
+      name: "IEntryPointStake",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IEntryPointStake>;
+    deployContract(
+      name: "IPaymaster",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IPaymaster>;
     deployContract(
       name: "IERC5267",
       args: any[],
@@ -1209,6 +1514,11 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.SafeCast>;
     deployContract(
+      name: "Packing",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.Packing>;
+    deployContract(
       name: "ReentrancyGuard",
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -1248,6 +1558,36 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.CofferdamOneTimeAccountFactory>;
+    deployContract(
+      name: "CofferdamOT2Account",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.CofferdamOT2Account>;
+    deployContract(
+      name: "IOT2Announcer",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOT2Announcer>;
+    deployContract(
+      name: "IOT2EntryPointCurrent",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOT2EntryPointCurrent>;
+    deployContract(
+      name: "IOT2Factory",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.IOT2Factory>;
+    deployContract(
+      name: "CofferdamOT2AccountFactory",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.CofferdamOT2AccountFactory>;
+    deployContract(
+      name: "CofferdamOT2Paymaster",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.CofferdamOT2Paymaster>;
     deployContract(
       name: "CofferdamPaymaster",
       args: any[],
@@ -1474,6 +1814,16 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.RejectingGroth16Verifier>;
     deployContract(
+      name: "MockOT2Announcer",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.MockOT2Announcer>;
+    deployContract(
+      name: "MockOT2EntryPoint",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.MockOT2EntryPoint>;
+    deployContract(
       name: "MockTierModule",
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
@@ -1493,6 +1843,16 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.USDC>;
+    deployContract(
+      name: "MockWorkEscrowDouble",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.MockWorkEscrowDouble>;
+    deployContract(
+      name: "MockWorkEscrowFactoryDouble",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.MockWorkEscrowFactoryDouble>;
     deployContract(
       name: "MockZKPassportHelper",
       args: any[],

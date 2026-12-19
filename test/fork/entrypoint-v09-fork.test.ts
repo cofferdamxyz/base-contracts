@@ -6,7 +6,7 @@ import { ENTRYPOINTS, ENTRYPOINT_V07, ENTRYPOINT_V09, SENDER_CREATOR_V09, entryP
 import { accountCodeFingerprint } from '../../scripts/lib/paymaster';
 import { NO_PERMISSION, packSig, webauthnKey } from '../helpers/keys';
 
-// Workspace decision 0114, on a fork of Base mainnet that keeps chain id 8453
+// Workspace decision 0114, on a local fork of Base mainnet (8453) or Sepolia (84532)
 // (the real EntryPoints v0.7 and v0.9, preinstalled there):
 //
 //   - the v0.9 code at its address is the release recorded in
@@ -23,9 +23,10 @@ import { NO_PERMISSION, packSig, webauthnKey } from '../helpers/keys';
 //     refuses the other's accounts, and an EntryPoint cannot drive an account
 //     that pins the other one.
 //
-//   BASE_FORK=1 npx hardhat test test/fork/entrypoint-v09-fork.test.ts   (yarn test:fork:ep09)
+//   BASE_FORK=1 yarn test:fork:ep09
+//   REHEARSAL_FORK_PORT=18545 yarn hardhat test test/fork/entrypoint-v09-fork.test.ts --network rehearsalFork
 //
-// Nothing reaches Base mainnet: the in-process network forks it locally.
+// No transaction reaches either public network.
 
 const CAP = ethers.parseEther('0.01');
 const EP_ABI = [
@@ -44,12 +45,15 @@ const pack128 = (hi: bigint, lo: bigint) => ethers.toBeHex((hi << 128n) | lo, 32
 
 type Key = ReturnType<typeof webauthnKey>;
 
-describe('EntryPoint v0.9 generation and the Layer A move on a fork of Base mainnet (chain 8453)', function () {
+describe('EntryPoint v0.9 generation and the Layer A move on a pinned Base fork', function () {
   this.timeout(600_000);
 
   before(async function () {
-    if ((await ethers.provider.getNetwork()).chainId !== 8453n) this.skip();
-    await network.provider.send('hardhat_mine', ['0x1']);
+    const chainId = (await ethers.provider.getNetwork()).chainId;
+    if (!((network.name === 'hardhat' && chainId === 8453n) || (network.name === 'rehearsalFork' && chainId === 84532n))) {
+      this.skip();
+    }
+    if (network.name === 'hardhat') await network.provider.send('hardhat_mine', ['0x1']);
   });
 
   /** One generation: a factory and both paymasters pinning `entryPoint`, over shared registries. */
@@ -148,13 +152,14 @@ describe('EntryPoint v0.9 generation and the Layer A move on a fork of Base main
   const Account = () => ethers.getContractFactory('CofferdamAccount4337');
 
   it("is the recorded EntryPoint v0.9 release at its address, with the release's SenderCreator", async function () {
+    const chainId = (await ethers.provider.getNetwork()).chainId;
     for (const release of Object.values(ENTRYPOINTS)) {
-      expect(entryPointRefusal(release, 8453n, await ethers.provider.getCode(release.address))).to.equal(null);
+      expect(entryPointRefusal(release, chainId, await ethers.provider.getCode(release.address))).to.equal(null);
     }
     const ep = new ethers.Contract(ENTRYPOINT_V09, EP_ABI, ethers.provider);
     expect(await ep.senderCreator()).to.equal(SENDER_CREATOR_V09);
     // Other code at the address is refused.
-    expect(entryPointRefusal(ENTRYPOINTS['v0.9'], 8453n, await ethers.provider.getCode(ENTRYPOINT_V07))).to.match(/hashes to/);
+    expect(entryPointRefusal(ENTRYPOINTS['v0.9'], chainId, await ethers.provider.getCode(ENTRYPOINT_V07))).to.match(/hashes to/);
   });
 
   for (const which of ['relayPaymaster', 'paymaster'] as const) {
@@ -228,7 +233,7 @@ describe('EntryPoint v0.9 generation and the Layer A move on a fork of Base main
     ]);
     const v07Refusal = await op(c.v07, c.v07.paymaster, key, next.sender, '0x', spend);
     // v0.7 calls validateUserOp on an address with no code and reverts without a reason.
-    expect(await refusal(c.v07, c.relayer, v07Refusal, c.v07.paymaster)).to.match(/^unparsed: .*without a reason/);
+    expect(await refusal(c.v07, c.relayer, v07Refusal, c.v07.paymaster)).to.match(/^unparsed: (?:.*without a reason|execution reverted$)/);
     const first = await send(c.v09, c.relayer, await op(c.v09, c.v09.relayPaymaster, key, next.sender, next.initCode, spend));
     expect(first.events.find((e) => e.name === 'UserOperationEvent')!.args.success).to.equal(true);
     expect(await token.balanceOf(next.sender)).to.equal(679_000_000n);

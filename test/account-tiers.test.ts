@@ -420,6 +420,19 @@ describe('CofferdamAccount4337 tiers (decisions 0015, 0016)', () => {
       const b = await deployAccount(highModule, high.config);
       const digest = ethers.id('permit');
       const { chainId } = await ethers.provider.getNetwork();
+      if (process.env.OZ_MEASURE === '1') {
+        const receipt = await a.account.deploymentTransaction()!.wait();
+        console.log(
+          `canonical gas: deploy ${receipt!.gasUsed}, replaySafeHash() ${await a.account.replaySafeHash.estimateGas(digest)}, ` +
+          `eip712Domain() ${await a.account.eip712Domain.estimateGas()}`,
+        );
+      }
+      for (const { account, addr } of [a, b]) {
+        const d = await account.eip712Domain();
+        expect([d.name, d.version, d.chainId, d.verifyingContract]).to.deep.equal([
+          'Cofferdam Account', '1', chainId, addr,
+        ]);
+      }
       expect(await a.account.replaySafeHash(digest)).to.equal(
         ethers.TypedDataEncoder.hash(
           { name: 'Cofferdam Account', version: '1', chainId, verifyingContract: a.addr },
