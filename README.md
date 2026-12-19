@@ -73,8 +73,6 @@ yarn only; never `npm install`.
 
 For the one-time account's pre-OpenZeppelin-5.7 control, run `yarn hardhat run scripts/measure-one-time-baseline.ts --network hardhat` after compiling. It refuses public networks and reports artifact hashes, CREATE2 vectors and local direct-call gas; see the workspace `docs/runbooks/ot1-openzeppelin-5.6-baseline.md`. It does not measure a sponsored UserOperation or deploy anything outside an ephemeral Hardhat chain.
 
-The `devin/oz57-candidate-20261217` worktree pins OpenZeppelin Contracts 5.7.0 as an **isolated candidate**, not a deployed generation or a replacement for the immutable OT1 factory. Run the same measurement there and compare with the 5.6.1 control in the workspace `docs/runbooks/ot1-openzeppelin-5.7-candidate.md`; the package pin alone does not adopt the new Paymaster base.
-
 ```bash
 yarn install
 yarn compile          # also regenerates typechain-types/; commit it with any ABI change
@@ -88,11 +86,15 @@ Base mainnet fork: `yarn test:fork` runs `test/fork/zkpassport-fork.test.ts` and
 
 For the OpenZeppelin 5.7 comparison, pin a **local** Sepolia fork with `base-anvil --fork-url https://sepolia.base.org --fork-block-number 73067200 --port 18545 --chain-id 84532 --mnemonic-random`, then in another terminal run `REHEARSAL_FORK_PORT=18545 yarn hardhat test test/fork/entrypoint-v09-fork.test.ts test/fork/escrow-codehash-fork.test.ts --network rehearsalFork`. Use fresh fork-only accounts: Base Sepolia's public Hardhat development addresses have EIP-7702 code, and EntryPoint v0.9 refuses bundle submitters with code. These tests never send to a public network; see workspace `docs/runbooks/openzeppelin-5.7-fork-gates.md` for results and limitations.
 
-The isolated 5.7 candidate also has a gated scripted-generation smoke test: after `safe:create:rehearsal-fork`, `deploy:identity:rehearsal-fork`, `deploy:auth:rehearsal-fork`, `deploy:relay-paymaster:rehearsal-fork` and `deploy:escrow:rehearsal-fork` have created `GENERATION=rehearsal-oz57-local-1` **on the local fork**, run `OZ57_REHEARSAL=1 GENERATION=rehearsal-oz57-local-1 REHEARSAL_FORK_PORT=18545 yarn hardhat test test/fork/oz57-deployment-rehearsal.test.ts --network rehearsalFork`. It checks the actual recorded pins/owners and submits one sponsored operation; it skips in the normal suite and refuses a non-fork network when enabled. See workspace `docs/runbooks/openzeppelin-5.7-deployment-prep.md` for the rehearsal's scope and outstanding gates.
-
-The **OT2 + OpenZeppelin 5.7 Paymaster prototype** is isolated from those deployed generations. On a fresh local Sepolia fork at block 73067200, run `OT2_FORK=1 REHEARSAL_FORK_PORT=18546 yarn hardhat test test/fork/ot2-payment-fork.test.ts --network rehearsalFork`. The new `CofferdamOT2AccountFactory`, `CofferdamOT2Account` and `CofferdamOT2Paymaster` are candidate-only; no live deploy script or generation descriptor is provided. The fork tests exercise one sponsored multi-source payment, failure rollback and the real ERC-5564 announcer. See workspace `docs/runbooks/ot2-oz57-prototype.md` for measurements and deployment blockers.
-
 Local chain: `yarn node:start` runs [base-anvil](https://github.com/base/base-anvil) forking Base Sepolia on `:8545`; `yarn deploy:all:local` deploys the full stack there (with a mock verifier, so never on a public network); `yarn cli` explores it. `ACCOUNT=0x… yarn inspect:account --network baseSepolia` prints a deployed account's authorities, pins and state.
+
+### OT2 and OpenZeppelin 5.7 candidate
+
+This candidate pins OpenZeppelin Contracts 5.7.0. It leaves the deployed OT1 factory unchanged. Run the baseline measurement above on this branch and compare the results with the 5.6.1 control in the workspace `docs/runbooks/ot1-openzeppelin-5.7-candidate.md`.
+
+To test a scripted generation on the local fork, wait until `safe:create:rehearsal-fork`, `deploy:identity:rehearsal-fork`, `deploy:auth:rehearsal-fork`, `deploy:relay-paymaster:rehearsal-fork` and `deploy:escrow:rehearsal-fork` have created `GENERATION=rehearsal-oz57-local-1` **on the local fork**. Then run `OZ57_REHEARSAL=1 GENERATION=rehearsal-oz57-local-1 REHEARSAL_FORK_PORT=18545 yarn hardhat test test/fork/oz57-deployment-rehearsal.test.ts --network rehearsalFork`. It checks the actual recorded pins/owners and submits one sponsored operation. It skips in the normal suite and refuses a non-fork network when enabled. See workspace `docs/runbooks/openzeppelin-5.7-deployment-prep.md` for the rehearsal's scope and outstanding gates.
+
+The **OT2 + OpenZeppelin 5.7 Paymaster prototype** is isolated from deployed generations. On a fresh local Sepolia fork at block 73067200, run `OT2_FORK=1 REHEARSAL_FORK_PORT=18546 yarn hardhat test test/fork/ot2-payment-fork.test.ts --network rehearsalFork`. The new `CofferdamOT2AccountFactory`, `CofferdamOT2Account` and `CofferdamOT2Paymaster` are candidate-only. The deployment scripts target local forks. The fork tests exercise one sponsored multi-source payment, failure rollback and the real ERC-5564 announcer. See workspace `docs/runbooks/ot2-oz57-prototype.md` for measurements and deployment blockers.
 
 ## Deploy
 
