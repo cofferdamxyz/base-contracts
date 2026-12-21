@@ -3,5 +3,6 @@
 /* eslint-disable */
 export type { PartnerPasskeyAuthority } from "./PartnerPasskeyAuthority";
 export type { PasskeyAuthority } from "./PasskeyAuthority";
+export type { SepoliaDevPasskeyAuthority } from "./SepoliaDevPasskeyAuthority";
 export type { SessionKeyAuthority } from "./SessionKeyAuthority";
 export type { WebAuthnPasskeyAuthority } from "./WebAuthnPasskeyAuthority";

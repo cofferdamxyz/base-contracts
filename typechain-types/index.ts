@@ -72,6 +72,8 @@ export type { PartnerPasskeyAuthority } from "./contracts/auth/PartnerPasskeyAut
 export { PartnerPasskeyAuthority__factory } from "./factories/contracts/auth/PartnerPasskeyAuthority__factory";
 export type { PasskeyAuthority } from "./contracts/auth/PasskeyAuthority";
 export { PasskeyAuthority__factory } from "./factories/contracts/auth/PasskeyAuthority__factory";
+export type { SepoliaDevPasskeyAuthority } from "./contracts/auth/SepoliaDevPasskeyAuthority";
+export { SepoliaDevPasskeyAuthority__factory } from "./factories/contracts/auth/SepoliaDevPasskeyAuthority__factory";
 export type { SessionKeyAuthority } from "./contracts/auth/SessionKeyAuthority";
 export { SessionKeyAuthority__factory } from "./factories/contracts/auth/SessionKeyAuthority__factory";
 export type { WebAuthnPasskeyAuthority } from "./contracts/auth/WebAuthnPasskeyAuthority";
