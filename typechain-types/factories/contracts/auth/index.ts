@@ -3,5 +3,6 @@
 /* eslint-disable */
 export { PartnerPasskeyAuthority__factory } from "./PartnerPasskeyAuthority__factory";
 export { PasskeyAuthority__factory } from "./PasskeyAuthority__factory";
+export { SepoliaDevPasskeyAuthority__factory } from "./SepoliaDevPasskeyAuthority__factory";
 export { SessionKeyAuthority__factory } from "./SessionKeyAuthority__factory";
 export { WebAuthnPasskeyAuthority__factory } from "./WebAuthnPasskeyAuthority__factory";

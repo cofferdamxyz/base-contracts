@@ -210,6 +210,10 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.PasskeyAuthority__factory>;
     getContractFactory(
+      name: "SepoliaDevPasskeyAuthority",
+      signerOrOptions?: ethers.Signer | FactoryOptions
+    ): Promise<Contracts.SepoliaDevPasskeyAuthority__factory>;
+    getContractFactory(
       name: "SessionKeyAuthority",
       signerOrOptions?: ethers.Signer | FactoryOptions
     ): Promise<Contracts.SessionKeyAuthority__factory>;
@@ -676,6 +680,11 @@ declare module "hardhat/types/runtime" {
       signer?: ethers.Signer
     ): Promise<Contracts.PasskeyAuthority>;
     getContractAt(
+      name: "SepoliaDevPasskeyAuthority",
+      address: string | ethers.Addressable,
+      signer?: ethers.Signer
+    ): Promise<Contracts.SepoliaDevPasskeyAuthority>;
+    getContractAt(
       name: "SessionKeyAuthority",
       address: string | ethers.Addressable,
       signer?: ethers.Signer
@@ -1148,6 +1157,10 @@ declare module "hardhat/types/runtime" {
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.PasskeyAuthority>;
     deployContract(
+      name: "SepoliaDevPasskeyAuthority",
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.SepoliaDevPasskeyAuthority>;
+    deployContract(
       name: "SessionKeyAuthority",
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.SessionKeyAuthority>;
@@ -1613,6 +1626,11 @@ declare module "hardhat/types/runtime" {
       args: any[],
       signerOrOptions?: ethers.Signer | DeployContractOptions
     ): Promise<Contracts.PasskeyAuthority>;
+    deployContract(
+      name: "SepoliaDevPasskeyAuthority",
+      args: any[],
+      signerOrOptions?: ethers.Signer | DeployContractOptions
+    ): Promise<Contracts.SepoliaDevPasskeyAuthority>;
     deployContract(
       name: "SessionKeyAuthority",
       args: any[],
