@@ -88,6 +88,14 @@ For the OpenZeppelin 5.7 comparison, pin a **local** Sepolia fork with `base-anv
 
 Local chain: `yarn node:start` runs [base-anvil](https://github.com/base/base-anvil) forking Base Sepolia on `:8545`; `yarn deploy:all:local` deploys the full stack there (with a mock verifier, so never on a public network); `yarn cli` explores it. `ACCOUNT=0x… yarn inspect:account --network baseSepolia` prints a deployed account's authorities, pins and state.
 
+### OT2 and OpenZeppelin 5.7 candidate
+
+This candidate pins OpenZeppelin Contracts 5.7.0. It leaves the deployed OT1 factory unchanged. Run the baseline measurement above on this branch and compare the results with the 5.6.1 control in the workspace `docs/runbooks/ot1-openzeppelin-5.7-candidate.md`.
+
+To test a scripted generation on the local fork, wait until `safe:create:rehearsal-fork`, `deploy:identity:rehearsal-fork`, `deploy:auth:rehearsal-fork`, `deploy:relay-paymaster:rehearsal-fork` and `deploy:escrow:rehearsal-fork` have created `GENERATION=rehearsal-oz57-local-1` **on the local fork**. Then run `OZ57_REHEARSAL=1 GENERATION=rehearsal-oz57-local-1 REHEARSAL_FORK_PORT=18545 yarn hardhat test test/fork/oz57-deployment-rehearsal.test.ts --network rehearsalFork`. It checks the actual recorded pins/owners and submits one sponsored operation. It skips in the normal suite and refuses a non-fork network when enabled. See workspace `docs/runbooks/openzeppelin-5.7-deployment-prep.md` for the rehearsal's scope and outstanding gates.
+
+The **OT2 + OpenZeppelin 5.7 Paymaster prototype** is isolated from deployed generations. On a fresh local Sepolia fork at block 73067200, run `OT2_FORK=1 REHEARSAL_FORK_PORT=18546 yarn hardhat test test/fork/ot2-payment-fork.test.ts --network rehearsalFork`. The new `CofferdamOT2AccountFactory`, `CofferdamOT2Account` and `CofferdamOT2Paymaster` are candidate-only. The deployment scripts target local forks. The fork tests exercise one sponsored multi-source payment, failure rollback and the real ERC-5564 announcer. See workspace `docs/runbooks/ot2-oz57-prototype.md` for measurements and deployment blockers.
+
 ## Deploy
 
 `deploy-identity.ts` deploys the registry with `ZKPassportEvidenceAdapter` by default, or with `ZKP_ADAPTER=pepper` the pepper adapter: salted, circuits 0.23.0 by default, `ZKP_OPRF_KEY_HASH` (Cofferdam's key hash, never ZKPassport's global one), the outer verifiers from `ZKP_OUTER_VKEY_HASHES` or the 0.23.0 table in `scripts/lib/identity.ts`, each read back from the sub-verifier. It runs on a local fork of Base mainnet (`--network baseFork`) or a testnet (mocks, with no `ZKP_ROOT_VERIFIER`) and refuses Base mainnet itself.

@@ -4,9 +4,12 @@
 export * as mockGroth16VerifierSol from "./MockGroth16Verifier.sol";
 export * as mockTokenSol from "./MockToken.sol";
 export * as mockUsdcSol from "./MockUSDC.sol";
+export * as mockWorkEscrowStage2FixtureSol from "./MockWorkEscrowStage2Fixture.sol";
 export * as mockZkPassportSol from "./MockZKPassport.sol";
 export * as mockZkPassportDirectSol from "./MockZKPassportDirect.sol";
 export * as zkPassportExampleConsumerSol from "./ZKPassportExampleConsumer.sol";
 export { MockCounter__factory } from "./MockCounter__factory";
 export { MockEntryPoint__factory } from "./MockEntryPoint__factory";
+export { MockOT2Announcer__factory } from "./MockOT2Announcer__factory";
+export { MockOT2EntryPoint__factory } from "./MockOT2EntryPoint__factory";
 export { MockTierModule__factory } from "./MockTierModule__factory";
