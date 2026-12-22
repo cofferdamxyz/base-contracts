@@ -66,10 +66,16 @@ describe('CofferdamOT2Account, Factory & Paymaster (non-fork unit checks)', func
       announce?: boolean;
       nonce?: bigint;
       paymasterAndData?: string;
+      recipient?: string;
+      reversePeers?: boolean;
+      // Applied only to what each peer signs, never to the plan the lead signs.
+      peerSigns?: { signer?: Wallet; amount?: bigint; recipient?: string; lead?: string };
     } = {},
   ) {
     const leadAddress: string = await fx.factory.getFunction('getAddress')(lead.address);
     const sorted = [...peers].sort((a, b) => a.signer.address.toLowerCase().localeCompare(b.signer.address.toLowerCase()));
+    if (opts.reversePeers) sorted.reverse();
+    const recipient = opts.recipient ?? fx.recipient.address;
     const leadAmount = opts.leadAmount ?? 50_000_000n;
     const total = opts.total ?? leadAmount + sorted.reduce((acc, p) => acc + p.amount, 0n);
     const expiry = opts.expiry ?? BigInt((await ethers.provider.getBlock('latest'))!.timestamp + 3600);
@@ -79,7 +85,7 @@ describe('CofferdamOT2Account, Factory & Paymaster (non-fork unit checks)', func
       : '0x');
     const fields = ethers.AbiCoder.defaultAbiCoder().encode(
       ['address', 'address', 'uint256', 'uint256', 'uint48', 'tuple(address signer,uint256 amount)[]', 'bytes', 'bytes'],
-      [await fx.token.getAddress(), fx.recipient.address, total, leadAmount, expiry, sorted.map((p) => [p.signer.address, p.amount]), ephemeralKey, metadata],
+      [await fx.token.getAddress(), recipient, total, leadAmount, expiry, sorted.map((p) => [p.signer.address, p.amount]), ephemeralKey, metadata],
     );
     const callData = ethers.concat([fx.Account.interface.getFunction('executeUserOp')!.selector, fields]);
     const initCode = (await ethers.provider.getCode(leadAddress)) === '0x'
@@ -101,7 +107,7 @@ describe('CofferdamOT2Account, Factory & Paymaster (non-fork unit checks)', func
     const primary = lead.signingKey.sign(hash);
     const peerSigs = await Promise.all(sorted.map(async (p) => {
       const peerAddress: string = await fx.factory.getFunction('getAddress')(p.signer.address);
-      return p.signer.signTypedData(
+      return (opts.peerSigns?.signer ?? p.signer).signTypedData(
         { name: 'Cofferdam Contribution', version: '1', chainId, verifyingContract: peerAddress },
         { Contribution: [
           { name: 'userOpHash', type: 'bytes32' },
@@ -110,7 +116,13 @@ describe('CofferdamOT2Account, Factory & Paymaster (non-fork unit checks)', func
           { name: 'recipient', type: 'address' },
           { name: 'amount', type: 'uint256' },
         ] },
-        { userOpHash: hash, lead: leadAddress, token: await fx.token.getAddress(), recipient: fx.recipient.address, amount: p.amount },
+        {
+          userOpHash: hash,
+          lead: opts.peerSigns?.lead ?? leadAddress,
+          token: await fx.token.getAddress(),
+          recipient: opts.peerSigns?.recipient ?? recipient,
+          amount: opts.peerSigns?.amount ?? p.amount,
+        },
       );
     }));
     op.signature = ethers.concat(['0x02', primary.r, primary.s, ethers.toBeHex(primary.v, 1), ...peerSigs]);
@@ -237,6 +249,102 @@ describe('CofferdamOT2Account, Factory & Paymaster (non-fork unit checks)', func
     await fx.entryPoint.handleOps([first.op, second.op], fx.relayer.address);
     expect(await fx.token.balanceOf(peerAddr)).to.equal(10_000_000n);
     expect(await fx.token.balanceOf(fx.recipient.address)).to.equal(140_000_000n);
+  });
+
+  // The fork suite (OT2_FORK=1, Mac only) holds the adversarial payment cases. These keep the
+  // peer authorization boundary in the default `yarn test` run, on the mock EntryPoint.
+  it('never debits a peer without its own signature over the exact live plan', async function () {
+    const fx = await deployFixture();
+    const lead = ethers.Wallet.createRandom();
+    const peer = ethers.Wallet.createRandom();
+    const forger = ethers.Wallet.createRandom();
+    const leadAddr: string = await fx.factory.getFunction('getAddress')(lead.address);
+    const peerAddr: string = await fx.factory.getFunction('getAddress')(peer.address);
+    const forgerAddr: string = await fx.factory.getFunction('getAddress')(forger.address);
+    const account = fx.Account.attach(leadAddr);
+    const peerAccount = fx.Account.attach(peerAddr);
+    await fx.token.mint(leadAddr, 100_000_000n);
+    await fx.token.mint(peerAddr, 50_000_000n);
+    const plan = [{ signer: peer, amount: 25_000_000n }];
+    const untouched = async (leadBalance: bigint, peerBalance: bigint, received: bigint) => {
+      expect(await fx.token.balanceOf(leadAddr)).to.equal(leadBalance);
+      expect(await fx.token.balanceOf(peerAddr)).to.equal(peerBalance);
+      expect(await fx.token.balanceOf(fx.recipient.address)).to.equal(received);
+    };
+
+    // The lead signs a plan that debits the peer; the peer signed something else or nothing.
+    for (const peerSigns of [
+      { signer: forger },
+      { amount: 24_999_999n },
+      { recipient: fx.outsider.address },
+      { lead: forgerAddr },
+    ]) {
+      const bad = await buildPaymentOp(fx, lead, plan, { peerSigns });
+      await expect(fx.entryPoint.handleOps([bad.op], fx.relayer.address))
+        .to.be.revertedWithCustomError(account, 'InvalidPaymentSignature');
+      await untouched(100_000_000n, 50_000_000n, 0n);
+    }
+
+    // A genuine peer signature is useless outside the lead's live payment operation.
+    await fx.factory.createAccount(lead.address);
+    await fx.factory.createAccount(peer.address);
+    const genuine = await buildPaymentOp(fx, lead, plan);
+    const peerSignature = ethers.dataSlice(genuine.op.signature, 66);
+    await expect(peerAccount.connect(fx.outsider).getFunction('contribute')(fx.recipient.address, 25_000_000n, peerSignature))
+      .to.be.revertedWithCustomError(account, 'InvalidPaymentContext');
+    const viaExecute = fx.Account.interface.encodeFunctionData('execute', [
+      peerAddr, 0n, fx.Account.interface.encodeFunctionData('contribute', [fx.recipient.address, 25_000_000n, peerSignature]),
+    ]);
+    // The nested error matters: without the live-context guard this would fail later, on the signature.
+    await expect(fx.entryPoint.callAccount(leadAddr, viaExecute))
+      .to.be.revertedWithCustomError(account, 'CallFailed')
+      .withArgs(fx.Account.interface.encodeErrorResult('InvalidPaymentContext'));
+    await untouched(100_000_000n, 50_000_000n, 0n);
+
+    // The signed plan settles exactly once.
+    await fx.entryPoint.handleOps([genuine.op], fx.relayer.address);
+    await untouched(50_000_000n, 25_000_000n, 75_000_000n);
+    await expect(fx.entryPoint.handleOps([genuine.op], fx.relayer.address)).to.be.revertedWith('AA25 invalid account nonce');
+
+    // The same peer signature cannot be carried into the lead's next operation.
+    const next = await buildPaymentOp(fx, lead, plan);
+    expect(next.hash).to.not.equal(genuine.hash);
+    const carried = { ...next.op, signature: ethers.concat([ethers.dataSlice(next.op.signature, 0, 66), peerSignature]) };
+    await expect(fx.entryPoint.handleOps([carried], fx.relayer.address))
+      .to.be.revertedWithCustomError(account, 'InvalidPaymentSignature');
+    await untouched(50_000_000n, 25_000_000n, 75_000_000n);
+  });
+
+  it('rejects malformed peer plans without changing balances', async function () {
+    const fx = await deployFixture();
+    const lead = ethers.Wallet.createRandom();
+    const peerA = ethers.Wallet.createRandom();
+    const peerB = ethers.Wallet.createRandom();
+    const leadAddr: string = await fx.factory.getFunction('getAddress')(lead.address);
+    const peerAAddr: string = await fx.factory.getFunction('getAddress')(peerA.address);
+    const peerBAddr: string = await fx.factory.getFunction('getAddress')(peerB.address);
+    const account = fx.Account.attach(leadAddr);
+    for (const funded of [leadAddr, peerAAddr, peerBAddr]) await fx.token.mint(funded, 100_000_000n);
+    const a = { signer: peerA, amount: 10_000_000n };
+    const b = { signer: peerB, amount: 10_000_000n };
+
+    const malformed = [
+      await buildPaymentOp(fx, lead, [a, a]),
+      await buildPaymentOp(fx, lead, [a, b], { reversePeers: true }),
+      await buildPaymentOp(fx, lead, [{ signer: lead, amount: 10_000_000n }]),
+      await buildPaymentOp(fx, lead, [{ signer: peerA, amount: 0n }]),
+      await buildPaymentOp(fx, lead, [a], { total: 60_000_001n }),
+      await buildPaymentOp(fx, lead, [a], { recipient: peerAAddr }),
+      await buildPaymentOp(fx, lead, [a], { recipient: leadAddr }),
+    ];
+    for (const bad of malformed) {
+      await expect(fx.entryPoint.handleOps([bad.op], fx.relayer.address))
+        .to.be.revertedWithCustomError(account, 'InvalidPayment');
+    }
+    for (const funded of [leadAddr, peerAAddr, peerBAddr]) {
+      expect(await fx.token.balanceOf(funded)).to.equal(100_000_000n);
+    }
+    expect(await fx.token.balanceOf(fx.recipient.address)).to.equal(0n);
   });
 
   it('rejects trailing paymasterData or non-zero paymasterPostOpGasLimit on CofferdamOT2Paymaster (N-3)', async function () {
