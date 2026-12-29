@@ -98,7 +98,7 @@
   },
   "devDependencies": {
     "@inquirer/prompts": "^8.5.2",
-    "@noble/curves": "~1.4.0",
+    "@noble/curves": "~1.9.8",
     "@nomicfoundation/hardhat-chai-matchers": "^2.0.0",
     "@nomicfoundation/hardhat-ethers": "^3.0.0",
     "@nomicfoundation/hardhat-ignition-ethers": "^0.15.0",
@@ -112,10 +112,10 @@
     "@typechain/hardhat": "^9.0.0",
     "@types/chai": "^4.2.0",
     "@types/mocha": "^9.1.0",
-    "@types/node": "^26.0.0",
+    "@types/node": "^26.6.12",
     "chai": "^4.2.0",
-    "dotenv": "^18.0.9",
-    "ethers": "^6.17.0",
+    "dotenv": "^18.0.10",
+    "ethers": "^6.18.0",
     "hardhat": "^2.22.0",
     "hardhat-gas-reporter": "^1.0.8",
     "poseidon-lite": "^0.3.0",
@@ -123,6 +123,6 @@
     "ts-node": "^10.9.2",
     "typechain": "^8.3.0",
     "typescript": "^5.5.0",
-    "viem": "^2.21.0"
+    "viem": "^2.58.15"
   }
 }
