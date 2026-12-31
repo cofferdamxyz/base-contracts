@@ -3,10 +3,14 @@
 /* eslint-disable */
 import type * as mockGroth16VerifierSol from "./MockGroth16Verifier.sol";
 export type { mockGroth16VerifierSol };
+import type * as mockOt2EntryPointSol from "./MockOT2EntryPoint.sol";
+export type { mockOt2EntryPointSol };
 import type * as mockTokenSol from "./MockToken.sol";
 export type { mockTokenSol };
 import type * as mockUsdcSol from "./MockUSDC.sol";
 export type { mockUsdcSol };
+import type * as mockWorkEscrowStage2FixtureSol from "./MockWorkEscrowStage2Fixture.sol";
+export type { mockWorkEscrowStage2FixtureSol };
 import type * as mockZkPassportSol from "./MockZKPassport.sol";
 export type { mockZkPassportSol };
 import type * as mockZkPassportDirectSol from "./MockZKPassportDirect.sol";
@@ -15,4 +19,5 @@ import type * as zkPassportExampleConsumerSol from "./ZKPassportExampleConsumer.
 export type { zkPassportExampleConsumerSol };
 export type { MockCounter } from "./MockCounter";
 export type { MockEntryPoint } from "./MockEntryPoint";
+export type { MockOT2Announcer } from "./MockOT2Announcer";
 export type { MockTierModule } from "./MockTierModule";

@@ -10,6 +10,7 @@ export type { math };
 export type { Base64 } from "./Base64";
 export type { Create2 } from "./Create2";
 export type { Errors } from "./Errors";
+export type { Packing } from "./Packing";
 export type { ReentrancyGuard } from "./ReentrancyGuard";
 export type { ShortStrings } from "./ShortStrings";
 export type { Strings } from "./Strings";

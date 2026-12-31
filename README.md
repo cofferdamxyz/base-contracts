@@ -67,6 +67,8 @@ cli/            interactive CLI for a local node; enterprise/ the escrows and re
 
 The registries write a company's state only from its own wallet (workspace decision 0026) and are deployed only to a local node. The private module's two skeletons, `CofferdamSubTreasuryFactory` and `CofferdamWalletBind` (no access control, never deployed), were left out of the public tree; they stay in its history (workspace decision 0109). A company that wants an escrow of its own opens a pull request under [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
+`CofferdamOT2Account`, `CofferdamOT2AccountFactory` and `CofferdamOT2Paymaster` are undeployed candidates for an immutable EntryPoint v0.9 generation. OT2 supports a lead account and up to 32 contributing peers in one payment. Delegate operations require sponsorship, and the relayer must simulate payments because peer authorization is checked during execution. The included unit tests use a mock EntryPoint. Real-EntryPoint fork rehearsals and deployment approval remain outstanding.
+
 ## Build and test
 
 yarn only; never `npm install`.

@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { ethers } from 'hardhat';
+import hre, { ethers } from 'hardhat';
 import { Contract, Signer, BigNumberish } from 'ethers';
 
 const ENTRYPOINT_V07 = '0x0000000071727De22E5E9d8BAf0edAc6f37da032';
@@ -16,6 +16,78 @@ function pack128(high: BigNumberish, low: BigNumberish): string {
   const lo = BigInt(low) & ((1n << 128n) - 1n);
   return '0x' + (hi << 128n | lo).toString(16).padStart(64, '0');
 }
+
+async function resolveEntryPointV07Artifact(artifactName: string) {
+  if (!/^[^:]+:[^:]+$/.test(artifactName)) {
+    throw new Error(`EntryPoint artifact name must be fully qualified: ${artifactName}`);
+  }
+  const artifact = await hre.artifacts.readArtifact(artifactName);
+  const hasGetUserOpHash = artifact.abi.some(
+    (entry: { type?: string; name?: string }) =>
+      entry.type === 'function' && entry.name === 'getUserOpHash',
+  );
+  if (!hasGetUserOpHash) {
+    throw new Error(
+      `EntryPoint artifact ABI must contain getUserOpHash: ${artifact.sourceName}:${artifact.contractName}`,
+    );
+  }
+  if (
+    artifact.sourceName !== 'contracts/interfaces/IEntryPoint.sol' ||
+    artifact.contractName !== 'IEntryPoint'
+  ) {
+    throw new Error(
+      `Unexpected EntryPoint artifact: ${artifact.sourceName}:${artifact.contractName}`,
+    );
+  }
+  return artifact;
+}
+
+describe('EntryPoint v0.7 Artifact Resolution', function () {
+  it('resolves the fully qualified IEntryPoint artifact with getUserOpHash offline', async function () {
+    const artifact = await resolveEntryPointV07Artifact(
+      'contracts/interfaces/IEntryPoint.sol:IEntryPoint',
+    );
+    expect(artifact.sourceName).to.equal('contracts/interfaces/IEntryPoint.sol');
+    expect(artifact.contractName).to.equal('IEntryPoint');
+    const entryPoint = await ethers.getContractAt(
+      'contracts/interfaces/IEntryPoint.sol:IEntryPoint',
+      ENTRYPOINT_V07,
+    );
+    expect(entryPoint.interface.getFunction('getUserOpHash')).to.not.equal(null);
+  });
+
+  it('rejects an unqualified IEntryPoint artifact name', async function () {
+    let error: Error | undefined;
+    try {
+      await resolveEntryPointV07Artifact('IEntryPoint');
+    } catch (err) {
+      error = err as Error;
+    }
+    expect(error, 'expected unqualified artifact name to be rejected').to.be.instanceOf(Error);
+    expect(error!.message).to.match(/fully qualified/);
+  });
+
+  it('rejects a wrong or missing artifact', async function () {
+    const wrongArtifacts: Array<[string, RegExp]> = [
+      ['contracts/test/MockEntryPoint.sol:MockEntryPoint', /getUserOpHash/],
+      [
+        '@openzeppelin/contracts/interfaces/IERC4337.sol:IEntryPoint',
+        /HH700|getUserOpHash|Unexpected EntryPoint artifact/,
+      ],
+      ['contracts/interfaces/NonExistent.sol:IEntryPoint', /HH700/],
+    ];
+    for (const [artifactName, expectedError] of wrongArtifacts) {
+      let error: Error | undefined;
+      try {
+        await resolveEntryPointV07Artifact(artifactName);
+      } catch (err) {
+        error = err as Error;
+      }
+      expect(error, `expected ${artifactName} to be rejected`).to.be.instanceOf(Error);
+      expect(error!.message).to.match(expectedError);
+    }
+  });
+});
 
 describe('EntryPoint v0.7 Integration', function () {
   // These tests require a fork of Base (where EntryPoint v0.7 is preinstalled).
@@ -36,7 +108,7 @@ describe('EntryPoint v0.7 Integration', function () {
     }
     [deployer] = await ethers.getSigners();
     deployerAddr = await deployer.getAddress();
-    entryPoint = await ethers.getContractAt('IEntryPoint', ENTRYPOINT_V07);
+    entryPoint = await ethers.getContractAt('contracts/interfaces/IEntryPoint.sol:IEntryPoint', ENTRYPOINT_V07);
   });
 
   it('should have the correct EntryPoint v0.7 address', async function () {
